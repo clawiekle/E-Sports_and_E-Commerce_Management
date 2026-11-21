@@ -13,25 +13,30 @@ import service.TournamentService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
 
 /**
- * Tournament view (Bracket View mockup): header "Game - # teams - Best of N" and the tabs
- * Teams / Matches / Bracket / Standings. Edit / Delete are only offered before the tournament begins.
+ * Tournament view (opens when a tournament row is clicked).
+ * Header: back arrow, tournament name, info pills (game, best of, teams, date, time).
+ * Tabs: Teams / Matches / Bracket.
  */
 public class TournamentViewPanel extends JPanel {
 
     private static final String TEAMS = "Teams";
     private static final String MATCHES = "Matches";
     private static final String BRACKET = "Bracket";
-    private static final String STANDINGS = "Standings";
-    private static final String[] TAB_NAMES = {TEAMS, MATCHES, BRACKET, STANDINGS};
+    private static final String[] TAB_NAMES = {TEAMS, MATCHES, BRACKET};
+
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("hh:mm a");
+    private static final DateTimeFormatter FULL_FMT = DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a");
 
     /** A database action that returns an error message (null = success). */
     private interface Action { String run() throws SQLException; }
@@ -39,55 +44,52 @@ public class TournamentViewPanel extends JPanel {
     private final TournamentService service = new TournamentService();
     private final BracketService bracketService = new BracketService();
     private final Runnable onBack;
-    private final Consumer<Tournament> onEdit;
-    private final Runnable onDeleted;
 
     private Tournament tournament;
     private String currentTab;
 
     private final JLabel title = new JLabel();
-    private final JLabel subtitle = new JLabel();
-    private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+    private final JPanel pills = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
     private final JButton[] tabButtons = new JButton[TAB_NAMES.length];
     private final JPanel body = new JPanel(new BorderLayout());
 
-    public TournamentViewPanel(Tournament tournament, Runnable onBack, Consumer<Tournament> onEdit, Runnable onDeleted) {
+    /**
+     * onEdit and onDeleted are kept so TournamentPanel's call does not change;
+     * editing and deleting now happen from the Actions column of the list.
+     */
+    public TournamentViewPanel(Tournament tournament, Runnable onBack,
+                               Consumer<Tournament> onEdit, Runnable onDeleted) {
         this.tournament = tournament;
         this.onBack = onBack;
-        this.onEdit = onEdit;
-        this.onDeleted = onDeleted;
 
         setLayout(new BorderLayout(0, 8));
         setBackground(Theme.CREAM);
-        setBorder(new EmptyBorder(20, 25, 25, 25));
+        setBorder(new EmptyBorder(25, 25, 25, 25));
 
-        // ---- header
-        JButton back = new JButton("< Back to Tournament Management");
-        back.setFont(Theme.BASE);
-        back.setBorderPainted(false);
-        back.setContentAreaFilled(false);
-        back.setFocusPainted(false);
-        back.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        // ---- header: [<] title ............ Admin
+        ArrowButton back = new ArrowButton();
         back.addActionListener(e -> onBack.run());
-        JPanel backRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        backRow.setOpaque(false);
-        backRow.add(back);
-
         title.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        subtitle.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        JPanel titles = new JPanel(new GridLayout(2, 1));
-        titles.setOpaque(false);
-        titles.add(title);
-        titles.add(subtitle);
+        title.setForeground(Color.BLACK);
 
-        actions.setOpaque(false);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        left.setOpaque(false);
+        left.add(back);
+        left.add(title);
+
         JPanel titleRow = new JPanel(new BorderLayout());
         titleRow.setOpaque(false);
-        titleRow.add(titles, BorderLayout.WEST);
-        titleRow.add(actions, BorderLayout.EAST);
+        titleRow.add(left, BorderLayout.WEST);
+        titleRow.add(new TournamentPanel.AdminBadge(), BorderLayout.EAST);
 
+        // ---- info pills
+        pills.setOpaque(false);
+        pills.setBorder(new EmptyBorder(0, 44, 0, 0));
+
+        // ---- tabs
         JPanel tabBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
         tabBar.setOpaque(false);
+        tabBar.setBorder(new EmptyBorder(0, 40, 0, 0));
         for (int i = 0; i < TAB_NAMES.length; i++) {
             String name = TAB_NAMES[i];
             JButton b = new JButton(name);
@@ -103,15 +105,16 @@ public class TournamentViewPanel extends JPanel {
         JPanel top = new JPanel();
         top.setOpaque(false);
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        for (JComponent c : new JComponent[]{backRow, titleRow}) {
-            c.setAlignmentX(Component.LEFT_ALIGNMENT);
-            top.add(c);
-        }
-        top.add(Box.createVerticalStrut(10));
+        titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pills.setAlignmentX(Component.LEFT_ALIGNMENT);
         tabBar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(titleRow);
+        top.add(Box.createVerticalStrut(14));
+        top.add(pills);
+        top.add(Box.createVerticalStrut(22));
         top.add(tabBar);
         JSeparator line = new JSeparator();
-        line.setForeground(Color.BLACK);
+        line.setForeground(TournamentPanel.GRID_GRAY);
         line.setAlignmentX(Component.LEFT_ALIGNMENT);
         top.add(line);
         add(top, BorderLayout.NORTH);
@@ -139,8 +142,7 @@ public class TournamentViewPanel extends JPanel {
             switch (name) {
                 case TEAMS: body.add(buildTeamsTab(), BorderLayout.CENTER); break;
                 case MATCHES: body.add(buildMatchesTab(), BorderLayout.CENTER); break;
-                case BRACKET: body.add(buildBracketTab(), BorderLayout.CENTER); break;
-                default: body.add(buildStandingsTab(), BorderLayout.CENTER);
+                default: body.add(buildBracketTab(), BorderLayout.CENTER);
             }
         } catch (SQLException ex) {
             body.add(message("Could not load data: " + ex.getMessage()), BorderLayout.NORTH);
@@ -148,8 +150,10 @@ public class TournamentViewPanel extends JPanel {
         for (int i = 0; i < TAB_NAMES.length; i++) {
             boolean active = TAB_NAMES[i].equals(name);
             tabButtons[i].setBorder(active
-                    ? BorderFactory.createCompoundBorder(new LineBorder(Color.BLACK, 1), new EmptyBorder(3, 10, 3, 10))
-                    : new EmptyBorder(4, 11, 4, 11));
+                    ? BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 2, 0, Theme.MAROON),
+                    new EmptyBorder(4, 8, 2, 8))
+                    : new EmptyBorder(4, 8, 4, 8));
         }
         body.revalidate();
         body.repaint();
@@ -157,134 +161,210 @@ public class TournamentViewPanel extends JPanel {
 
     private void updateHeader() {
         title.setText(tournament.getTournamentName());
-        subtitle.setText(tournament.getGameName() + "  -  " + tournament.getRegisteredTeams() + " teams  -  Best of "
-                + tournament.getBestOf() + "  -  " + tournament.getStatus().getLabel()
-                + (tournament.getStartDateTime() == null ? ""
-                : "  -  " + tournament.getStartDateTime().format(
-                java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a"))));
-
-        actions.removeAll();
-        if (tournament.canModify()) {
-            JButton edit = new Theme.Btn("Edit", Theme.MAROON, Theme.INK);
-            JButton delete = new Theme.Btn("Delete", new Color(150, 40, 40), Color.WHITE);
-            edit.addActionListener(e -> onEdit.accept(tournament));
-            delete.addActionListener(e -> deleteTournament());
-            actions.add(edit);
-            actions.add(delete);
+        pills.removeAll();
+        pills.add(new Pill(tournament.getGameName()));
+        pills.add(new Pill("Best of " + tournament.getBestOf()));
+        int teams = tournament.getRegisteredTeams();
+        pills.add(new Pill(teams + (teams == 1 ? " Team" : " Teams")));
+        LocalDateTime start = tournament.getStartDateTime();
+        if (start != null) {
+            pills.add(new Pill(start.format(DATE_FMT)));
+            pills.add(new Pill(start.format(TIME_FMT)));
         }
-        actions.revalidate();
-        actions.repaint();
+        pills.revalidate();
+        pills.repaint();
     }
 
     // ------------------------------------------------------------- Teams tab
 
     private JComponent buildTeamsTab() throws SQLException {
-        JPanel p = new JPanel(new BorderLayout(0, 10));
-        p.setOpaque(false);
-        p.setBorder(new EmptyBorder(14, 0, 0, 0));
-
         SinglyLinkedList registered = service.getTeams(tournament);
-        JLabel count = new JLabel("Registered teams: " + registered.size() + " / " + tournament.getMaxTeams());
-        count.setFont(Theme.BOLD);
-        p.add(count, BorderLayout.NORTH);
 
-        DefaultListModel<Team> model = new DefaultListModel<>();
-        for (int i = 0; i < registered.size(); i++) model.addElement((Team) registered.get(i));
-        JList<Team> list = new JList<>(model);
-        list.setFont(Theme.BASE);
-        list.setBackground(TournamentPanel.PANEL_GRAY);
-        list.setForeground(Color.BLACK);
-        list.setSelectionBackground(TournamentPanel.SELECT_GRAY);
-        list.setSelectionForeground(Color.BLACK);
-        list.setCellRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean f) {
-                Team t = (Team) v;
-                JLabel lbl = (JLabel) super.getListCellRendererComponent(l, t.getTeamName() + "   -   " + t.getPlayerName(), i, sel, false);
-                lbl.setBorder(new EmptyBorder(6, 12, 6, 12));
-                return lbl;
-            }
-        });
-        JScrollPane scroll = new JScrollPane(list);
-        scroll.setBorder(BorderFactory.createLineBorder(TournamentPanel.PANEL_GRAY, 4));
-        p.add(scroll, BorderLayout.CENTER);
+        JPanel p = new JPanel(new BorderLayout(0, 12));
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(18, 0, 0, 0));
 
-        if (tournament.canModify()) {
-            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-            row.setOpaque(false);
-            JComboBox<Team> combo = new JComboBox<>();
-            combo.setFont(Theme.BASE);
-            combo.setPreferredSize(new Dimension(240, 36));
-            SinglyLinkedList available = service.getAvailableTeams(tournament);
-            for (int i = 0; i < available.size(); i++) combo.addItem((Team) available.get(i));
-            JButton add = new Theme.Btn("Add Team", Theme.MAROON, Theme.INK);
-            JButton remove = new Theme.Btn("Remove Selected", new Color(150, 40, 40), Color.WHITE);
-            add.addActionListener(e -> {
-                Team team = (Team) combo.getSelectedItem();
-                if (team != null) run(() -> service.addTeam(tournament, team));
-            });
-            remove.addActionListener(e -> {
-                Team team = list.getSelectedValue();
-                if (team != null) run(() -> service.removeTeam(tournament, team));
-            });
-            row.add(combo);
-            row.add(add);
-            row.add(remove);
-            p.add(row, BorderLayout.SOUTH);
+        JTable table = null;
+        if (registered.size() == 0) {
+            p.add(message("No team has been added yet."), BorderLayout.NORTH);
         } else {
-            JLabel locked = new JLabel("The tournament has begun, so teams can no longer be changed.");
-            locked.setFont(Theme.BASE);
-            p.add(locked, BorderLayout.SOUTH);
+            String[] cols = {"#", "Team", "Matches Played", "Wins", "Losses"};
+            DefaultTableModel model = new DefaultTableModel(cols, 0) {
+                @Override public boolean isCellEditable(int r, int c) { return false; }
+            };
+            // once the bracket exists the record comes from the standings, before that everyone is 0-0
+            SinglyLinkedList standings = tournament.hasBegun() ? bracketService.getStandings(tournament) : null;
+            if (standings != null && standings.size() > 0) {
+                for (int i = 0; i < standings.size(); i++) {
+                    Standing s = (Standing) standings.get(i);
+                    model.addRow(new Object[]{i + 1, s.getTeamName(), s.getPlayed(), s.getWon(), s.getLost()});
+                }
+            } else {
+                for (int i = 0; i < registered.size(); i++) {
+                    Team t = (Team) registered.get(i);
+                    model.addRow(new Object[]{i + 1, t.getTeamName(), 0, 0, 0});
+                }
+            }
+            table = new JTable(model);
+            TournamentPanel.styleTable(table);
+            table.getColumnModel().getColumn(0).setPreferredWidth(50);
+            table.getColumnModel().getColumn(1).setPreferredWidth(260);
+            p.add(TournamentPanel.tableScroll(table), BorderLayout.CENTER);
         }
+
+        if (tournament.canModify()) p.add(buildAddTeamRow(registered, table), BorderLayout.SOUTH);
         return p;
+    }
+
+    /** Add / remove teams, only offered before the tournament begins. */
+    private JComponent buildAddTeamRow(SinglyLinkedList registered, JTable table) throws SQLException {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        row.setOpaque(false);
+
+        JComboBox<Team> combo = new JComboBox<>();
+        combo.setFont(Theme.BASE);
+        combo.setPreferredSize(new Dimension(240, 36));
+        SinglyLinkedList available = service.getAvailableTeams(tournament);
+        for (int i = 0; i < available.size(); i++) combo.addItem((Team) available.get(i));
+
+        JButton add = new Theme.Btn("Add Team", Theme.MAROON, Theme.INK);
+        add.addActionListener(e -> {
+            Team team = (Team) combo.getSelectedItem();
+            if (team != null) run(() -> service.addTeam(tournament, team));
+        });
+        row.add(combo);
+        row.add(add);
+
+        if (table != null) {
+            JButton remove = new Theme.Btn("Remove Selected", new Color(150, 40, 40), Color.WHITE);
+            remove.addActionListener(e -> {
+                int r = table.getSelectedRow();
+                if (r < 0) {
+                    JOptionPane.showMessageDialog(this, "Select a team first.");
+                    return;
+                }
+                Team team = (Team) registered.get(r);   // rows are in the same order as the registered list
+                int ok = JOptionPane.showConfirmDialog(this,
+                        "Remove \"" + team.getTeamName() + "\" from this tournament?",
+                        "Confirm Remove", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                if (ok == JOptionPane.YES_OPTION) run(() -> service.removeTeam(tournament, team));
+            });
+            row.add(remove);
+        }
+        return row;
     }
 
     // ----------------------------------------------------------- Matches tab
 
     private JComponent buildMatchesTab() throws SQLException {
         BracketTree tree = bracketService.getBracket(tournament);
-        if (tree == null) return message(noBracketText());
-
-        String[] cols = {"Round", "Team 1", "Team 2", "Score", "Result"};
-        DefaultTableModel model = new DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
-        };
-        List<MatchNode> nodes = new ArrayList<>();
-        SinglyLinkedList matchList = tree.getMatches();
-        for (int i = 0; i < matchList.size(); i++) {
-            MatchNode n = (MatchNode) matchList.get(i);
-            nodes.add(n);
-            boolean ready = n.getTeam1() != null && n.getTeam2() != null;
-            model.addRow(new Object[]{
-                    tree.roundName(n.getRound()),
-                    n.getTeam1() == null ? "TBD" : n.getTeam1().getTeamName(),
-                    n.getTeam2() == null ? "TBD" : n.getTeam2().getTeamName(),
-                    n.isPlayed() ? n.getScore1() + " - " + n.getScore2() : "-",
-                    n.isPlayed() ? n.getTeam().getTeamName() + " won" : ready ? "Pending" : "Waiting for earlier round"});
+        if (tree == null) {
+            return padded(message(notCreatedText("No match has been created yet.", "Matches")));
         }
-        JTable table = new JTable(model);
-        TournamentPanel.styleTable(table);
 
-        JPanel p = new JPanel(new BorderLayout(0, 10));
-        p.setOpaque(false);
-        p.setBorder(new EmptyBorder(14, 0, 0, 0));
-        p.add(TournamentPanel.tableScroll(table), BorderLayout.CENTER);
+        JPanel list = new JPanel();
+        list.setOpaque(false);
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
 
+        JLabel head = new JLabel("Match Schedule");
+        head.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        head.setAlignmentX(Component.LEFT_ALIGNMENT);
+        list.add(head);
         if (tournament.getStatus() == Tournament.Status.ONGOING) {
-            JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            row.setOpaque(false);
-            JButton record = new Theme.Btn("Record Result", Theme.MAROON, Theme.INK);
-            record.addActionListener(e -> {
-                int r = table.getSelectedRow();
-                if (r < 0) {
-                    JOptionPane.showMessageDialog(this, "Select a match first.");
-                    return;
-                }
-                recordResult(nodes.get(r));
-            });
-            row.add(record);
-            p.add(row, BorderLayout.SOUTH);
+            JLabel hint = new JLabel("Click a pending match to record its result.");
+            hint.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            hint.setForeground(new Color(0x77, 0x77, 0x77));
+            hint.setAlignmentX(Component.LEFT_ALIGNMENT);
+            list.add(Box.createVerticalStrut(2));
+            list.add(hint);
         }
+        list.add(Box.createVerticalStrut(14));
+
+        SinglyLinkedList matches = tree.getMatches();
+        int lastRound = -1;
+        for (int i = 0; i < matches.size(); i++) {
+            MatchNode n = (MatchNode) matches.get(i);
+            if (n.getRound() != lastRound) {
+                lastRound = n.getRound();
+                JLabel round = new JLabel("\u2022  " + tree.roundName(n.getRound()));
+                round.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                round.setAlignmentX(Component.LEFT_ALIGNMENT);
+                list.add(Box.createVerticalStrut(6));
+                list.add(round);
+                list.add(Box.createVerticalStrut(10));
+            }
+            JComponent card = matchCard(n, i);
+            card.setAlignmentX(Component.LEFT_ALIGNMENT);
+            list.add(card);
+            list.add(Box.createVerticalStrut(14));
+        }
+
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(list, BorderLayout.NORTH);
+
+        JScrollPane scroll = new JScrollPane(holder);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        return padded(scroll);
+    }
+
+    /** One row of the match schedule: Match ID, Team 1 VS Team 2, date/time and a status badge. */
+    private JComponent matchCard(MatchNode n, int index) {
+        boolean ready = n.getTeam1() != null && n.getTeam2() != null;
+        boolean canRecord = tournament.getStatus() == Tournament.Status.ONGOING && ready && !n.isPlayed();
+
+        Theme.Card card = new Theme.Card(TournamentPanel.PANEL_GRAY, 14);
+        card.setLayout(new GridLayout(1, 6, 8, 0));
+        card.setBorder(new EmptyBorder(12, 20, 12, 20));
+        card.setPreferredSize(new Dimension(100, 64));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+
+        card.add(stacked("Match ID", String.format("M%04d", index + 1), SwingConstants.LEFT));
+        card.add(centered(n.getTeam1() == null ? "TBD" : n.getTeam1().getTeamName()));
+        card.add(centered(n.isPlayed() ? n.getScore1() + " - " + n.getScore2() : "VS"));
+        card.add(centered(n.getTeam2() == null ? "TBD" : n.getTeam2().getTeamName()));
+
+        // the database stores one start time per tournament, so the schedule is the start time + 30 min per match
+        LocalDateTime start = tournament.getStartDateTime();
+        LocalDateTime when = start == null ? null : start.plusMinutes(30L * index);
+        card.add(stacked(when == null ? "-" : when.format(DATE_FMT),
+                when == null ? "" : when.format(TIME_FMT), SwingConstants.LEFT));
+
+        String status = n.isPlayed() ? "Completed" : ready ? "Ongoing" : "Upcoming";
+        JPanel badgeCell = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        badgeCell.setOpaque(false);
+        badgeCell.add(new Badge(status));
+        card.add(badgeCell);
+
+        if (canRecord) {
+            card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            card.setToolTipText("Click to record the result");
+            card.addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) { recordResult(n); }
+            });
+        }
+        return card;
+    }
+
+    private JPanel stacked(String top, String bottom, int align) {
+        JPanel p = new JPanel(new GridLayout(2, 1));
+        p.setOpaque(false);
+        JLabel a = new JLabel(top, align);
+        a.setFont(new Font("Segoe UI", top.startsWith("Match") ? Font.PLAIN : Font.BOLD, top.startsWith("Match") ? 11 : 13));
+        JLabel b = new JLabel(bottom, align);
+        b.setFont(new Font("Segoe UI", top.startsWith("Match") ? Font.BOLD : Font.PLAIN, 13));
+        p.add(a);
+        p.add(b);
         return p;
+    }
+
+    private JLabel centered(String text) {
+        JLabel l = new JLabel(text, SwingConstants.CENTER);
+        l.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        return l;
     }
 
     private void recordResult(MatchNode node) {
@@ -315,55 +395,46 @@ public class TournamentViewPanel extends JPanel {
 
     private JComponent buildBracketTab() throws SQLException {
         BracketTree tree = bracketService.getBracket(tournament);
-        if (tree == null) return message(noBracketText());
+        if (tree == null) {
+            return padded(message(notCreatedText("No bracket has been created yet.", "The bracket")));
+        }
         JScrollPane scroll = new JScrollPane(new BracketDiagram(tree));
         scroll.setBorder(null);
         scroll.getViewport().setBackground(Theme.CREAM);
         return scroll;
     }
 
-    // --------------------------------------------------------- Standings tab
-
-    private JComponent buildStandingsTab() throws SQLException {
-        SinglyLinkedList standings = bracketService.getStandings(tournament);
-        if (standings == null) return message(noBracketText());
-
-        String[] cols = {"Rank", "Team", "Played", "Won", "Lost", "Status"};
-        DefaultTableModel model = new DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
-        };
-        int rank = 1;
-        for (int i = 0; i < standings.size(); i++) {
-            Standing s = (Standing) standings.get(i);
-            model.addRow(new Object[]{rank++, s.getTeamName(), s.getPlayed(), s.getWon(), s.getLost(), s.getState()});
-        }
-        JTable table = new JTable(model);
-        TournamentPanel.styleTable(table);
-
-        JPanel p = new JPanel(new BorderLayout());
-        p.setOpaque(false);
-        p.setBorder(new EmptyBorder(14, 0, 0, 0));
-        p.add(TournamentPanel.tableScroll(table), BorderLayout.CENTER);
-        return p;
-    }
-
     // ---------------------------------------------------------------- helpers
 
-    private String noBracketText() {
+    /**
+     * Text shown when there is no bracket / match yet:
+     * no teams -> "No match has been created yet."
+     * teams added -> it will be created when the tournament starts.
+     */
+    private String notCreatedText(String noneYet, String subject) {
         if (tournament.getStatus() == Tournament.Status.CANCELLED) {
             return "This tournament was cancelled because fewer than 2 teams registered before it started.";
         }
-        return "The bracket is created automatically when the tournament starts ("
-                + (tournament.getStartDateTime() == null ? "" : tournament.getStartDateTime().format(
-                java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a")))
-                + "). At least 2 teams must be registered.";
+        if (tournament.getRegisteredTeams() == 0) return noneYet;
+        String when = tournament.getStartDateTime() == null ? ""
+                : " on " + tournament.getStartDateTime().format(FULL_FMT);
+        return subject + " will be created automatically when the tournament starts" + when
+                + ". At least 2 teams must be registered.";
+    }
+
+    private JComponent padded(JComponent c) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.setBorder(new EmptyBorder(18, 0, 0, 0));
+        p.add(c, BorderLayout.CENTER);
+        return p;
     }
 
     private JLabel message(String text) {
         JLabel l = new JLabel("<html><div style='width:560px;'>" + text + "</div></html>");
         l.setFont(Theme.BASE);
         l.setVerticalAlignment(SwingConstants.TOP);
-        l.setBorder(new EmptyBorder(16, 4, 0, 0));
+        l.setBorder(new EmptyBorder(4, 4, 0, 0));
         return l;
     }
 
@@ -378,21 +449,74 @@ public class TournamentViewPanel extends JPanel {
         showTab(currentTab);
     }
 
-    private void deleteTournament() {
-        int choice = JOptionPane.showConfirmDialog(this,
-                "Delete \"" + tournament.getTournamentName() + "\"? This cannot be undone.",
-                "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (choice != JOptionPane.YES_OPTION) return;
-        try {
-            String error = service.delete(tournament);
-            if (error != null) {
-                JOptionPane.showMessageDialog(this, error, "Cannot delete", JOptionPane.WARNING_MESSAGE);
-                showTab(currentTab);
-                return;
-            }
-            onDeleted.run();
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+    // ------------------------------------------------------------------ widgets
+
+    /** Grey rounded back button with a "<" arrow. */
+    private static class ArrowButton extends JButton {
+        ArrowButton() {
+            setPreferredSize(new Dimension(40, 36));
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(TournamentPanel.PANEL_GRAY);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+            g2.setColor(new Color(0x55, 0x55, 0x55));
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int cx = getWidth() / 2, cy = getHeight() / 2;
+            g2.drawLine(cx + 3, cy - 7, cx - 3, cy);
+            g2.drawLine(cx - 3, cy, cx + 3, cy + 7);
+            g2.dispose();
+        }
+    }
+
+    /** Grey rounded label with a thin maroon outline (game, best of, teams, date, time). */
+    private static class Pill extends JLabel {
+        Pill(String text) {
+            super(text, SwingConstants.CENTER);
+            setOpaque(false);
+            setFont(Theme.BASE);
+            setForeground(Color.BLACK);
+            setBorder(new EmptyBorder(6, 18, 6, 18));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(TournamentPanel.PANEL_GRAY);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+            g2.setColor(Theme.MAROON);
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    /** Small color-coded status badge (same colors as the Status column of the list). */
+    private static class Badge extends JLabel {
+        private final Color color;
+
+        Badge(String text) {
+            super(text, SwingConstants.CENTER);
+            this.color = StatusCellRenderer.colorFor(text);
+            setOpaque(false);
+            setForeground(Color.WHITE);
+            setFont(new Font("Segoe UI", Font.BOLD, 11));
+            setPreferredSize(new Dimension(84, 22));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(color);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+            g2.dispose();
+            super.paintComponent(g);
         }
     }
 }

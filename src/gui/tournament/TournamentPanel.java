@@ -15,6 +15,7 @@ import javax.swing.table.TableModel;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -29,6 +30,10 @@ public class TournamentPanel extends JPanel {
 
     private static final String LIST = "LIST";
     private static final String OTHER = "OTHER"; // the form or view currently shown
+
+    // column positions in the table
+    private static final int STATUS_COL = 5;
+    private static final int ACTION_COL = 6;
 
     private final TournamentService service = new TournamentService();
     private final TournamentTableModel tableModel = new TournamentTableModel();
@@ -96,12 +101,37 @@ public class TournamentPanel extends JPanel {
 
         styleTable(table);
         table.setEmptyText("No tournament has been created.");
-        int[] widths = {240, 140, 150, 110, 140, 120};
+        int[] widths = {240, 140, 150, 110, 140, 120, 100};
         for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+
+        // color-coded status badge + edit/delete icons
+        table.getColumnModel().getColumn(STATUS_COL).setCellRenderer(new StatusCellRenderer());
+        table.getColumnModel().getColumn(ACTION_COL).setCellRenderer(new ActionCellRenderer());
+
         table.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 int row = table.rowAtPoint(e.getPoint());
-                if (row >= 0) showView(tableModel.getAt(row));
+                int col = table.columnAtPoint(e.getPoint());
+                if (row < 0) return;
+
+                Tournament t = tableModel.getAt(row);
+
+                if (col == ACTION_COL) {
+                    // left half of the cell = edit, right half = delete
+                    Rectangle cell = table.getCellRect(row, col, false);
+                    boolean isEdit = e.getX() < cell.x + cell.width / 2;
+                    if (isEdit) confirmEdit(t);
+                    else confirmDelete(t);
+                } else {
+                    showView(t);
+                }
+            }
+        });
+        table.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override public void mouseMoved(MouseEvent e) {
+                table.setCursor(table.columnAtPoint(e.getPoint()) == ACTION_COL
+                        ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                        : Cursor.getDefaultCursor());
             }
         });
         card.add(tableScroll(table), BorderLayout.CENTER);
@@ -114,6 +144,29 @@ public class TournamentPanel extends JPanel {
             tableModel.setData(service.getAll(searchField.getText()));
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Could not load tournaments: " + ex.getMessage(),
+                    "Database error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // ------------------------------------------------------ edit / delete actions
+
+    private void confirmEdit(Tournament t) {
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Do you want to edit \"" + t.getTournamentName() + "\"?",
+                "Confirm Edit", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (ok == JOptionPane.YES_OPTION) showForm(t);
+    }
+
+    private void confirmDelete(Tournament t) {
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Are you sure you want to delete \"" + t.getTournamentName() + "\"?\nThis cannot be undone.",
+                "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (ok != JOptionPane.YES_OPTION) return;
+        try {
+            service.delete(t);   // <-- use the actual delete method name/signature in your TournamentService
+            reloadTable();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Could not delete tournament: " + ex.getMessage(),
                     "Database error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -286,7 +339,7 @@ public class TournamentPanel extends JPanel {
     }
 
     /** Round avatar + "Admin" at the top right of the screen. */
-    private static class AdminBadge extends JPanel {
+    static class AdminBadge extends JPanel {
         AdminBadge() {
             setOpaque(false);
             setLayout(new FlowLayout(FlowLayout.RIGHT, 10, 0));
@@ -314,7 +367,8 @@ public class TournamentPanel extends JPanel {
     // ------------------------------------------------------------- table model
 
     private static class TournamentTableModel extends AbstractTableModel {
-        private static final String[] COLUMNS = {"Tournament Name", "Game", "Maximum Teams", "Time", "Date", "Status"};
+        private static final String[] COLUMNS =
+                {"Tournament Name", "Game", "Maximum Teams", "Time", "Date", "Status", "Actions"};
         private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a");
         private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, yyyy");
         private final List<Tournament> rows = new ArrayList<>();
@@ -339,7 +393,8 @@ public class TournamentPanel extends JPanel {
                 case 2: return t.getMaxTeams();
                 case 3: return t.getStartDateTime() == null ? "-" : t.getStartDateTime().format(TIME);
                 case 4: return t.getStartDateTime() == null ? "-" : t.getStartDateTime().format(DATE);
-                default: return t.getStatus().getLabel();
+                case 5: return t.getStatus().getLabel();
+                default: return "";   // Actions column, drawn by ActionCellRenderer
             }
         }
     }
