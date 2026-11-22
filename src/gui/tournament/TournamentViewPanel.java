@@ -221,20 +221,6 @@ public class TournamentViewPanel extends JPanel {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         row.setOpaque(false);
 
-        JComboBox<Team> combo = new JComboBox<>();
-        combo.setFont(Theme.BASE);
-        combo.setPreferredSize(new Dimension(240, 36));
-        SinglyLinkedList available = service.getAvailableTeams(tournament);
-        for (int i = 0; i < available.size(); i++) combo.addItem((Team) available.get(i));
-
-        JButton add = new Theme.Btn("Add Team", Theme.MAROON, Theme.INK);
-        add.addActionListener(e -> {
-            Team team = (Team) combo.getSelectedItem();
-            if (team != null) run(() -> service.addTeam(tournament, team));
-        });
-        row.add(combo);
-        row.add(add);
-
         if (table != null) {
             JButton remove = new Theme.Btn("Remove Selected", new Color(150, 40, 40), Color.WHITE);
             remove.addActionListener(e -> {
