@@ -585,28 +585,12 @@ public class TournamentFormPanel extends JPanel {
                 grid.add(l);
             }
 
+            LocalDate today = LocalDate.now();
             for (int d = 1; d <= shown.lengthOfMonth(); d++) {
                 LocalDate day = shown.atDay(d);
-                boolean allowed = !day.isBefore(min);
-                boolean isPicked = day.equals(pending);
-
-                JButton b = new JButton(String.valueOf(d));
-                b.setFont(Theme.BASE);
-                b.setFocusPainted(false);
-                b.setBorderPainted(false);
-                b.setEnabled(allowed);
-                b.setContentAreaFilled(false);
-                b.setOpaque(isPicked);
-                if (isPicked) {
-                    b.setBackground(Theme.MAROON);
-                    b.setForeground(Color.WHITE);
-                } else {
-                    b.setForeground(allowed ? Color.BLACK : FADED);
-                }
-                if (allowed) {
-                    b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                    b.addActionListener(e -> { pending = day; rebuild(); });
-                }
+                boolean allowed = !day.isBefore(min);                 // only dates after today
+                DayButton b = new DayButton(d, allowed, day.equals(pending), day.equals(today));
+                if (allowed) b.addActionListener(e -> { pending = day; rebuild(); });
                 grid.add(b);
             }
             grid.revalidate();
@@ -636,6 +620,49 @@ public class TournamentFormPanel extends JPanel {
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
                 g2.dispose();
                 super.paintComponent(g);
+            }
+        }
+
+        /** One day cell: past days are visible but gray and not clickable; the picked day is filled maroon. */
+        private static class DayButton extends JButton {
+            private static final Color PAST = new Color(140, 140, 140);
+            private final boolean allowed, picked, today;
+
+            DayButton(int day, boolean allowed, boolean picked, boolean today) {
+                super(String.valueOf(day));
+                this.allowed = allowed;
+                this.picked = picked;
+                this.today = today;
+                setFont(Theme.BASE);
+                setFocusPainted(false);
+                setBorderPainted(false);
+                setContentAreaFilled(false);
+                setEnabled(allowed);                               // disabled = cannot be clicked
+                setCursor(allowed ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR) : Cursor.getDefaultCursor());
+            }
+
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+
+                int size = Math.min(getWidth(), getHeight()) - 4;
+                int x = (getWidth() - size) / 2, y = (getHeight() - size) / 2;
+                if (picked) {
+                    g2.setColor(Theme.MAROON);
+                    g2.fillRoundRect(x, y, size, size, 12, 12);
+                } else if (today) {                                // thin ring so today is easy to spot
+                    g2.setColor(PAST);
+                    g2.drawRoundRect(x, y, size, size, 12, 12);
+                }
+
+                g2.setColor(picked ? Color.WHITE : allowed ? Color.BLACK : PAST);
+                g2.setFont(getFont());
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(getText(),
+                        (getWidth() - fm.stringWidth(getText())) / 2,
+                        (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+                g2.dispose();
             }
         }
     }

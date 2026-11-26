@@ -2,6 +2,7 @@ package main;
 
 import gui.admin.AdminDashboardFrame;
 import gui.LoginFrame;
+import gui.fan.merch.FanDashboardFrame;
 import model.Admin;
 import model.Fan;
 import model.User;
@@ -32,7 +33,6 @@ public class Main {
 
 
     private static void openFanUI(Fan fan) {
-        JOptionPane.showMessageDialog(null, "Welcome, " + fan.getUsername() + " (Fan). Fan UI coming next.");
-        showLogin();
+        new FanDashboardFrame(fan, Main::showLogin).setVisible(true);
     }
 }

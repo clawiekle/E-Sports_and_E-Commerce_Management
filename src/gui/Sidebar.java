@@ -2,8 +2,6 @@ package gui;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -19,8 +17,6 @@ public class Sidebar extends JPanel {
             "DASHBOARD", "TEAM MANAGEMENT", "TOURNAMENT MANAGEMENT",
             "MATCH MANAGEMENT", "MERCHANDISE MANAGEMENT", "REPORTS"
     };
-
-    private final Map<String, JLabel> navLabels = new LinkedHashMap<>();
 
     /**
      * @param activeItem   one of NAV_ITEMS, highlighted as the current screen
@@ -71,7 +67,6 @@ public class Sidebar extends JPanel {
                     onNavigate.accept(item);
                 }
             });
-            navLabels.put(item, navLabel);
             top.add(navLabel);
             top.add(Box.createVerticalStrut(14));
         }

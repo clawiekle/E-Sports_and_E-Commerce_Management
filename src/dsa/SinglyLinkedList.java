@@ -60,6 +60,31 @@ public class SinglyLinkedList
         return current.dData;
     }
     // -------------------------------------------------------------
+    public boolean remove(int index)
+    {
+        if(index < 0 || index >= size)
+            return false;
+
+        if(index == 0)
+        {
+            first = first.next;           // drop the head
+            if(first == null)
+                last = null;              // list became empty
+        }
+        else
+        {
+            Link previous = first;
+            for(int i = 0; i < index - 1; i++)
+                previous = previous.next;
+            Link target = previous.next;
+            previous.next = target.next;  // unlink the node
+            if(target == last)
+                last = previous;          // removed the tail
+        }
+        size--;
+        return true;
+    }
+    // -------------------------------------------------------------
     public void clear()
     {
         first = null;

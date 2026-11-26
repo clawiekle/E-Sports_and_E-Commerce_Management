@@ -5,8 +5,8 @@ import dsa.MatchNode;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Draws the bracket tree like the mockup: entrants on the left, the final on the right,
@@ -25,7 +25,8 @@ public class BracketDiagram extends JPanel {
     private static final Color CHAMPION = new Color(0xA3, 0x23, 0x45);
 
     private final BracketTree tree;
-    private final Map<MatchNode, Point> pos = new HashMap<>();
+    private final List<MatchNode> nodes = new ArrayList<>();
+    private final List<Point> points = new ArrayList<>();
     private int nextLeaf = 0;
 
     public BracketDiagram(BracketTree tree) {
@@ -47,8 +48,16 @@ public class BracketDiagram extends JPanel {
         } else {
             y = (layout(node.getLeft()) + layout(node.getRight())) / 2;
         }
-        pos.put(node, new Point(x, y));
+        nodes.add(node);
+        points.add(new Point(x, y));
         return y;
+    }
+
+    private Point posOf(MatchNode node) {
+        for (int i = 0; i < nodes.size(); i++) {
+            if (nodes.get(i) == node) return points.get(i);
+        }
+        return null;
     }
 
     @Override protected void paintComponent(Graphics g) {
@@ -60,11 +69,11 @@ public class BracketDiagram extends JPanel {
         // connector lines
         g2.setColor(new Color(0x55, 0x55, 0x55));
         g2.setStroke(new BasicStroke(1.5f));
-        for (Map.Entry<MatchNode, Point> e : pos.entrySet()) {
-            MatchNode parent = e.getKey().getParent();
+        for (int i = 0; i < nodes.size(); i++) {
+            MatchNode parent = nodes.get(i).getParent();
             if (parent == null) continue;
-            Point from = e.getValue();
-            Point to = pos.get(parent);
+            Point from = points.get(i);
+            Point to = posOf(parent);
             int x1 = from.x + BOX_W;
             int mid = x1 + COL_GAP / 2;
             g2.drawLine(x1, from.y + BOX_H / 2, mid, from.y + BOX_H / 2);
@@ -74,9 +83,9 @@ public class BracketDiagram extends JPanel {
 
         // boxes
         g2.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        for (Map.Entry<MatchNode, Point> e : pos.entrySet()) {
-            MatchNode node = e.getKey();
-            Point p = e.getValue();
+        for (int i = 0; i < nodes.size(); i++) {
+            MatchNode node = nodes.get(i);
+            Point p = points.get(i);
             String text;
             Color fill = BOX;
             if (node.isLeaf() && node.isBye()) {
@@ -92,7 +101,7 @@ public class BracketDiagram extends JPanel {
         }
 
         // root -> trophy -> champion
-        Point root = pos.get(tree.getRoot());
+        Point root = posOf(tree.getRoot());
         int cy = root.y + BOX_H / 2;
         int lineEnd = root.x + BOX_W + COL_GAP / 2;
         g2.setColor(new Color(0x55, 0x55, 0x55));

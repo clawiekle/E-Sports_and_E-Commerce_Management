@@ -82,6 +82,14 @@ public class DatabaseConnection {
                             ")"
             );
 
+            //existing databases: add the tokens column once (error 1060 = column already exists)
+            try {
+                stmt.executeUpdate("ALTER TABLE user_table ADD COLUMN tokens INT NOT NULL DEFAULT 0");
+                System.out.println("Column 'tokens' added to user_table.");
+            } catch (SQLException e) {
+                if (e.getErrorCode() != 1060) throw e;
+            }
+
             stmt.executeUpdate(
                     "INSERT IGNORE INTO user_table (username, password, role) " +
                             "VALUES ('esadmin', 'esadmin321', 'ADMIN')");
@@ -184,6 +192,68 @@ public class DatabaseConnection {
                             ")"
             );
             System.out.println("Table 'Merchandise Table' ready.");
+
+            // ---------------------------------------------------------------
+            // ADDED (Merchandise feature) - database changes
+            // ---------------------------------------------------------------
+
+            // Product categories (Apparel, Accessories, ...). Used by the admin
+            // product form dropdown, so categories come from the database.
+            stmt.executeUpdate(
+                    "CREATE TABLE IF NOT EXISTS categories_table (" +
+                            "categoryID INT AUTO_INCREMENT PRIMARY KEY," +
+                            "category_name VARCHAR(50) NOT NULL UNIQUE" +
+                            ")"
+            );
+            // Seed a few categories the first time only (table empty).
+            try (ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM categories_table")) {
+                if (rs.next() && rs.getInt(1) == 0) {
+                    stmt.executeUpdate("INSERT INTO categories_table (category_name) " +
+                            "VALUES ('Apparel'), ('Accessories'), ('Collectibles')");
+                }
+            }
+            System.out.println("Table 'Categories Table' ready.");
+
+            // New columns on the existing merchandise table (safe to re-run).
+            addColumnIfMissing(tempCon, "merchandise_table", "categoryID", "INT NULL");
+            addColumnIfMissing(tempCon, "merchandise_table", "description", "VARCHAR(255) NULL");
+            addColumnIfMissing(tempCon, "merchandise_table", "image_path", "VARCHAR(255) NULL");
+
+            // One row per checkout (cash on delivery).
+            stmt.executeUpdate(
+                    "CREATE TABLE IF NOT EXISTS orders_table (" +
+                            "orderID INT AUTO_INCREMENT PRIMARY KEY," +
+                            "userID INT NOT NULL," +
+                            "full_name VARCHAR(100) NOT NULL," +
+                            "phone VARCHAR(20) NOT NULL," +
+                            "address VARCHAR(255) NOT NULL," +
+                            "city VARCHAR(100) NOT NULL," +
+                            "province VARCHAR(100) NOT NULL," +
+                            "payment_method VARCHAR(30) NOT NULL DEFAULT 'Cash on Delivery'," +
+                            "subtotal DECIMAL(12,2) NOT NULL," +
+                            "shipping_fee DECIMAL(10,2) NOT NULL," +
+                            "total DECIMAL(12,2) NOT NULL," +
+                            "created_at DATETIME NOT NULL," +
+                            "FOREIGN KEY (userID) REFERENCES user_table(userID)" +
+                            ")"
+            );
+            System.out.println("Table 'Orders Table' ready.");
+
+            // Items inside an order. Name and price are copied at purchase time so
+            // old receipts stay correct even if the product is edited or deleted.
+            stmt.executeUpdate(
+                    "CREATE TABLE IF NOT EXISTS order_items_table (" +
+                            "orderItemID INT AUTO_INCREMENT PRIMARY KEY," +
+                            "orderID INT NOT NULL," +
+                            "merchID INT NULL," +
+                            "merch_name VARCHAR(50) NOT NULL," +
+                            "unit_price DECIMAL(10,2) NOT NULL," +
+                            "quantity INT NOT NULL," +
+                            "FOREIGN KEY (orderID) REFERENCES orders_table(orderID) ON DELETE CASCADE," +
+                            "FOREIGN KEY (merchID) REFERENCES merchandise_table(merchID) ON DELETE SET NULL" +
+                            ")"
+            );
+            System.out.println("Table 'Order Items Table' ready.");
 
             //Activity log (feeds "Recent Activity" on the admin dashboard)
             stmt.executeUpdate(

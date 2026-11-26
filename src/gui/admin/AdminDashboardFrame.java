@@ -2,6 +2,7 @@ package gui.admin;
 
 import gui.PlaceholderPanel;
 import gui.Theme;
+import gui.merch.panel.MerchandisePanel;
 import gui.tournament.TournamentPanel;
 import model.Admin;
 
@@ -9,8 +10,8 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.net.URL;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Admin shell: dark maroon sidebar with the logo on the left, the selected section on the right. */
 public class AdminDashboardFrame extends JFrame {
@@ -26,7 +27,9 @@ public class AdminDashboardFrame extends JFrame {
     private final JPanel content = new JPanel(cards);
     private final DashboardPanel dashboardPanel = new DashboardPanel();
     private final TournamentPanel tournamentPanel = new TournamentPanel();
-    private final Map<String, NavButton> navButtons = new LinkedHashMap<>();
+    private final MerchandisePanel merchandisePanel = new MerchandisePanel();
+    private final List<String> navKeys = new ArrayList<>();
+    private final List<NavButton> navButtons = new ArrayList<>();
     private final Runnable onLogout;
 
     public AdminDashboardFrame(Admin admin, Runnable onLogout) {
@@ -44,7 +47,7 @@ public class AdminDashboardFrame extends JFrame {
         //content.add(teamPanel, TEAMS);
         content.add(tournamentPanel, TOURNAMENTS);
         content.add(new PlaceholderPanel("MATCH MANAGEMENT"), MATCHES);
-        content.add(new PlaceholderPanel("MERCHANDISE MANAGEMENT"), MERCH);
+        content.add(merchandisePanel, MERCH);
         content.add(new PlaceholderPanel("REPORTS"), REPORTS);
 
         add(buildSidebar(), BorderLayout.WEST);
@@ -119,21 +122,26 @@ public class AdminDashboardFrame extends JFrame {
     private void addNav(JPanel sidebar, String key, String text, String iconName) {
         NavButton button = new NavButton(text, iconName);
         button.addActionListener(e -> showSection(key));
-        navButtons.put(key, button);
+        navKeys.add(key);
+        navButtons.add(button);
         sidebar.add(button);
         sidebar.add(Box.createVerticalStrut(6));
     }
 
     private void showSection(String key) {
-        for (Map.Entry<String, NavButton> entry : navButtons.entrySet()) {
-            entry.getValue().setActive(entry.getKey().equals(key));
+        for (int i = 0; i < navButtons.size(); i++) {
+            navButtons.get(i).setActive(navKeys.get(i).equals(key));
         }
         cards.show(content, key);
 
+
+        //---------------------------------------------------------------------
         // sections that show database data reload every time they are opened
         if (DASHBOARD.equals(key)) dashboardPanel.refresh();
         //if (TEAMS.equals(key)) teamPanel.refresh();
         if (TOURNAMENTS.equals(key)) tournamentPanel.refresh();
+        if (MERCH.equals(key)) merchandisePanel.refresh();
+        //---------------------------------------------------------------------
     }
 
     private void logout() {
@@ -148,18 +156,18 @@ public class AdminDashboardFrame extends JFrame {
 
     /** Loads /images/<name>.png from the classpath, scaled to the given size; null when the file is missing. */
     private static Image loadImage(String name, int w, int h) {
-        URL url = AdminDashboardFrame.class.getResource("/images/" + name + ".png");
+        URL url = AdminDashboardFrame.class.getResource("/image/" + name + ".png");
         if (url == null) return null;
         return new ImageIcon(url).getImage().getScaledInstance(w, h, Image.SCALE_SMOOTH);
     }
 
     /** Flat sidebar item with an optional icon, hover and "current section" highlight. */
-    private static class NavButton extends JButton {
-        private static final int ICON_SIZE = 20;
-        private final Image icon;
-        private boolean active = false;
+    public static class NavButton extends JButton {
+        public static final int ICON_SIZE = 20;
+        public final Image icon;
+        public boolean active = false;
 
-        NavButton(String text, String iconName) {
+        public NavButton(String text, String iconName) {
             super(text);
             this.icon = loadImage(iconName, ICON_SIZE, ICON_SIZE);
             setFont(Theme.NAV);
@@ -174,7 +182,7 @@ public class AdminDashboardFrame extends JFrame {
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         }
 
-        void setActive(boolean active) {
+        public void setActive(boolean active) {
             this.active = active;
             repaint();
         }
@@ -207,10 +215,10 @@ public class AdminDashboardFrame extends JFrame {
     }
 
     /** Top-left logo: uses /images/logo.png when present, otherwise draws a simple trophy badge. */
-    private static class Logo extends JComponent {
-        private final Image image = loadImage("logo", 40, 46);
+    public static class Logo extends JComponent {
+        public final Image image = loadImage("logo", 40, 46);
 
-        Logo() { setPreferredSize(new Dimension(42, 48)); }
+        public Logo() { setPreferredSize(new Dimension(42, 48)); }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();

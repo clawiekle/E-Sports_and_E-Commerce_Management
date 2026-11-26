@@ -12,7 +12,7 @@ import java.sql.SQLException;
 public class UserDAO {
 
     public User findByUsername(String username) throws SQLException {
-        String sql = "SELECT userID, username, password, role FROM user_table WHERE username = ?";
+        String sql = "SELECT userID, username, password, role, tokens FROM user_table WHERE username = ?";
 
         Connection conn = DatabaseConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -53,6 +53,27 @@ public class UserDAO {
             ps.setString(1, username);
             ps.setString(2, password);
             ps.executeUpdate();
+        }
+    }
+
+    public void addTokens(int userId, int amount) throws SQLException {
+        String sql = "UPDATE user_table SET tokens = tokens + ? WHERE userID = ?";
+        Connection conn = DatabaseConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, amount);
+            ps.setInt(2, userId);
+            ps.executeUpdate();
+        }
+    }
+
+    public int getTokens(int userId) throws SQLException {
+        String sql = "SELECT tokens FROM user_table WHERE userID = ?";
+        Connection conn = DatabaseConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt("tokens") : 0;
+            }
         }
     }
 }
