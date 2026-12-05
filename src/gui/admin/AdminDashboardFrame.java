@@ -5,6 +5,7 @@ import gui.Theme;
 import gui.merch.panel.MerchandisePanel;
 import gui.tournament.TournamentPanel;
 import model.Admin;
+import gui.team.TeamManagementPanel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -26,6 +27,7 @@ public class AdminDashboardFrame extends JFrame {
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
     private final DashboardPanel dashboardPanel = new DashboardPanel();
+    private final TeamManagementPanel teamPanel = new TeamManagementPanel();
     private final TournamentPanel tournamentPanel = new TournamentPanel();
     private final MerchandisePanel merchandisePanel = new MerchandisePanel();
     private final List<String> navKeys = new ArrayList<>();
@@ -44,7 +46,7 @@ public class AdminDashboardFrame extends JFrame {
 
         content.setBackground(Theme.CREAM);
         content.add(dashboardPanel, DASHBOARD);
-        //content.add(teamPanel, TEAMS);
+        content.add(teamPanel, TEAMS);
         content.add(tournamentPanel, TOURNAMENTS);
         content.add(new PlaceholderPanel("MATCH MANAGEMENT"), MATCHES);
         content.add(merchandisePanel, MERCH);
@@ -138,7 +140,7 @@ public class AdminDashboardFrame extends JFrame {
         //---------------------------------------------------------------------
         // sections that show database data reload every time they are opened
         if (DASHBOARD.equals(key)) dashboardPanel.refresh();
-        //if (TEAMS.equals(key)) teamPanel.refresh();
+        if (TEAMS.equals(key)) teamPanel.refresh();
         if (TOURNAMENTS.equals(key)) tournamentPanel.refresh();
         if (MERCH.equals(key)) merchandisePanel.refresh();
         //---------------------------------------------------------------------

@@ -31,6 +31,7 @@ public class LoginFrame extends JFrame {
 
     private final AuthService authService = new AuthService();
     private final Consumer<User> onSuccess;
+    private final Consumer<User> onRegistered;
 
     // the background must be declared before the card, because the card uses it
     private final Backdrop background = new Backdrop("/image/login_bg.png");
@@ -50,8 +51,14 @@ public class LoginFrame extends JFrame {
     private boolean registerMode = false;
 
     public LoginFrame(Consumer<User> onSuccess) {
+        this(onSuccess, null);
+    }
+
+    /** onRegistered is called with the new fan right after registering (null = go back to the login form). */
+    public LoginFrame(Consumer<User> onSuccess, Consumer<User> onRegistered) {
         super("E-Sports & E-Commerce Management - Login");
         this.onSuccess = onSuccess;
+        this.onRegistered = onRegistered;
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(960, 720);
@@ -259,6 +266,15 @@ public class LoginFrame extends JFrame {
             if (error != null) {
                 showMessage(error, true);
                 return;
+            }
+            if (onRegistered != null) {
+                // registered -> "Account created" screen, then the fan dashboard
+                LoginResult created = authService.login(username, password);
+                if (created.getStatus() == LoginResult.Status.SUCCESS) {
+                    dispose();
+                    onRegistered.accept(created.getUser());
+                    return;
+                }
             }
             setMode(false);
             passwordField.setText("");
