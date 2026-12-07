@@ -26,7 +26,8 @@ public class BracketService {
 
     /** The bracket, or null while the tournament is UPCOMING / CANCELLED (no bracket exists yet). */
     public BracketTree getBracket(Tournament t) throws SQLException {
-        if (t.getStatus() == Tournament.Status.UPCOMING || t.getStatus() == Tournament.Status.CANCELLED) return null;
+        if (t.getStatus() == Tournament.Status.CANCELLED) return null;
+        if (t.getStatus() == Tournament.Status.UPCOMING && !t.hasBegun()) return null;
         return buildTree(t.getTournamentID());
     }
 

@@ -1,12 +1,14 @@
 package gui.admin;
 
 import gui.PlaceholderPanel;
+import gui.match.MatchManagementPanel;
 import gui.Theme;
 import gui.merch.panel.MerchandisePanel;
 import gui.tournament.TournamentPanel;
 import model.Admin;
 import gui.team.TeamManagementPanel;
 import gui.report.ReportDashboardPanel;
+import java.nio.file.Path;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -32,6 +34,9 @@ public class AdminDashboardFrame extends JFrame {
     private final TournamentPanel tournamentPanel = new TournamentPanel();
     private final MerchandisePanel merchandisePanel = new MerchandisePanel();
     private final ReportDashboardPanel reportPanel = new ReportDashboardPanel();
+    private final MatchManagementPanel matchPanel = new MatchManagementPanel();
+    private final JPanel matchHolder = new JPanel(new BorderLayout());
+
     private final List<String> navKeys = new ArrayList<>();
     private final List<NavButton> navButtons = new ArrayList<>();
     private final Runnable onLogout;
@@ -50,7 +55,8 @@ public class AdminDashboardFrame extends JFrame {
         content.add(dashboardPanel, DASHBOARD);
         content.add(teamPanel, TEAMS);
         content.add(tournamentPanel, TOURNAMENTS);
-        content.add(new PlaceholderPanel("MATCH MANAGEMENT"), MATCHES);
+        matchHolder.setBackground(Theme.CREAM);
+        content.add(matchPanel, MATCHES);
         content.add(merchandisePanel, MERCH);
         content.add(reportPanel, REPORTS);
 

@@ -176,17 +176,16 @@ public class TournamentDAO {
      * or CANCELLED when fewer than 2 teams registered (no bracket is possible).
      */
     public void startDueTournaments(LocalDateTime now) throws SQLException {
-        Timestamp ts = Timestamp.valueOf(now);
         Connection conn = DatabaseConnection.getConnection();
         try (PreparedStatement cancel = conn.prepareStatement(
                 "UPDATE tournament_table SET status = 'CANCELLED' WHERE status = 'UPCOMING' AND start_datetime <= ? " +
                         "AND (SELECT COUNT(*) FROM tournament_teams_table tt WHERE tt.tournamentID = tournament_table.tournamentID) < 2")) {
-            cancel.setTimestamp(1, ts);
+            cancel.setTimestamp(1, Timestamp.valueOf(now.plusHours(Tournament.MATCH_LEAD_HOURS)));
             cancel.executeUpdate();
         }
         try (PreparedStatement start = conn.prepareStatement(
                 "UPDATE tournament_table SET status = 'ONGOING' WHERE status = 'UPCOMING' AND start_datetime <= ?")) {
-            start.setTimestamp(1, ts);
+            start.setTimestamp(1, Timestamp.valueOf(now));
             start.executeUpdate();
         }
     }

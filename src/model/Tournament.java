@@ -96,10 +96,13 @@ public class Tournament {
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
-    /** True once the status moved past UPCOMING or the scheduled date/time has arrived. */
+    /** Matches are created, and teams and details locked, this many hours before the start. */
+    public static final int MATCH_LEAD_HOURS = 24;
+
     public boolean hasBegun() {
         return status != Status.UPCOMING
-                || (startDateTime != null && !LocalDateTime.now().isBefore(startDateTime));
+                || (startDateTime != null
+                && !LocalDateTime.now().isBefore(startDateTime.minusHours(MATCH_LEAD_HOURS)));
     }
 
     /** Game, teams, time and date can only be edited / deleted before the tournament begins. */

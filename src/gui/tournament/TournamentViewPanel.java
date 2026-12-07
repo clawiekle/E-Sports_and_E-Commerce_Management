@@ -221,6 +221,33 @@ public class TournamentViewPanel extends JPanel {
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         row.setOpaque(false);
 
+        JButton add = new Theme.Btn("Add Team", Theme.MAROON, Color.WHITE);
+        add.addActionListener(e -> {
+            try {
+                SinglyLinkedList available = service.getAvailableTeams(tournament);
+                if (available.size() == 0) {
+                    JOptionPane.showMessageDialog(this,
+                            "No available teams. Create a team for " + tournament.getGameName()
+                                    + " in Team Management first.");
+                    return;
+                }
+                JComboBox<Team> combo = new JComboBox<>();
+                for (int i = 0; i < available.size(); i++) combo.addItem((Team) available.get(i));
+
+                int ok = JOptionPane.showConfirmDialog(this, combo,
+                        "Add Team to " + tournament.getTournamentName(),
+                        JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                if (ok == JOptionPane.OK_OPTION && combo.getSelectedItem() != null) {
+                    Team team = (Team) combo.getSelectedItem();
+                    run(() -> service.addTeam(tournament, team));
+                }
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(),
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+        row.add(add);
+
         if (table != null) {
             JButton remove = new Theme.Btn("Remove Selected", new Color(150, 40, 40), Color.WHITE);
             remove.addActionListener(e -> {

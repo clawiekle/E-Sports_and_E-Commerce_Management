@@ -211,7 +211,7 @@ public class TournamentFormPanel extends JPanel {
     }
 
     private JPanel buildTimeRow() {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         row.setOpaque(false);
 
         styleTimeSpinner(hourSpinner);
@@ -229,7 +229,6 @@ public class TournamentFormPanel extends JPanel {
         row.add(hourSpinner);
         row.add(colon);
         row.add(minuteSpinner);
-        row.add(Box.createHorizontalStrut(6));
         row.add(amBtn);
         row.add(pmBtn);
         return row;
@@ -238,7 +237,7 @@ public class TournamentFormPanel extends JPanel {
     private static void styleTimeSpinner(JSpinner s) {
         s.setEditor(new JSpinner.NumberEditor(s, "00"));
         s.setFont(Theme.BASE);
-        s.setPreferredSize(new Dimension(80, 40));
+        s.setPreferredSize(new Dimension(64, 40));
         JFormattedTextField tf = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
         tf.setHorizontalAlignment(JTextField.CENTER);
         tf.setBackground(FIELD_BG);
@@ -475,7 +474,7 @@ public class TournamentFormPanel extends JPanel {
             setOpaque(false);
             setRolloverEnabled(true);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setPreferredSize(new Dimension(54, 40));
+            setPreferredSize(new Dimension(48, 40));
             addChangeListener(e -> repaint());
         }
 

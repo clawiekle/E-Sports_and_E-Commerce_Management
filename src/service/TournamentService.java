@@ -85,7 +85,9 @@ public class TournamentService {
         if (!contains(Tournament.TEAM_OPTIONS, t.getMaxTeams())) return "Maximum teams must be 4, 8 or 16.";
         if (!contains(Tournament.BEST_OF_OPTIONS, t.getBestOf())) return "Match format must be Best of 1, 3 or 5.";
         if (t.getStartDateTime() == null) return "Tournament date is required.";
-        if (!t.getStartDateTime().isAfter(LocalDateTime.now())) return "Tournament date and time must be in the future.";
+        if (!t.getStartDateTime().isAfter(LocalDateTime.now().plusHours(Tournament.MATCH_LEAD_HOURS)))
+            return "The tournament must start at least " + Tournament.MATCH_LEAD_HOURS
+                    + " hours from now so teams can register before matches are created.";
         if (t.getEndDate().isBefore(t.getStartDateTime().toLocalDate())) return "The end date cannot be before the start date.";
         if (tournamentDAO.nameExists(name, t.getTournamentID())) return "A tournament with that name already exists.";
         return null;

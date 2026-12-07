@@ -208,7 +208,7 @@ public class TournamentPanel extends JPanel {
     // ------------------------------------------------------- shared table style
 
     /** Light-grey table with centred text, a line under the header and thin vertical dividers. */
-    static void styleTable(JTable table) {
+    public static void styleTable(JTable table) {
         table.setOpaque(false);
         table.setRowHeight(38);
         table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
@@ -252,7 +252,7 @@ public class TournamentPanel extends JPanel {
     }
 
     /** The table inside a rounded light-grey panel. */
-    static JComponent tableScroll(JTable table) {
+    public static JComponent tableScroll(JTable table) {
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(null);
         scroll.setOpaque(false);
