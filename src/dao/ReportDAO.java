@@ -10,7 +10,7 @@ import java.util.List;
 
 public class ReportDAO {
 
-    private static final String DB_URL  = "jdbc:mysql://localhost:3306/esports_db";
+    private static final String DB_URL = "jdbc:mysql://localhost:3306/esports_db";
     private static final String DB_USER = "root";
     private static final String DB_PASS = "";
 
@@ -22,7 +22,6 @@ public class ReportDAO {
         TournamentReport report = new TournamentReport();
 
         try (Connection conn = getConnection()) {
-            // 1. Summary KPIs (Latest tournament)
             String summarySql =
                     "SELECT t.format, " +
                             "(SELECT COUNT(*) FROM teams) AS total_teams, " +
@@ -38,7 +37,6 @@ public class ReportDAO {
                 }
             }
 
-            // 2. Tournament Standings
             String standingSql =
                     "SELECT tm.team_name, " +
                             "SUM(CASE WHEN m.winner_id = tm.team_id THEN 1 ELSE 0 END) AS wins, " +
@@ -70,7 +68,6 @@ public class ReportDAO {
             }
             report.setStandings(standings);
 
-            // 3. Match Results
             String matchSql =
                     "SELECT m.match_date, m.round_name, t1.team_name AS team1, m.team1_score, " +
                             "m.team2_score, t2.team_name AS team2, m.status " +
@@ -102,7 +99,7 @@ public class ReportDAO {
         MerchandiseReport report = new MerchandiseReport();
 
         try (Connection conn = getConnection()) {
-            // Inventory & Stocks
+
             String invSql =
                     "SELECT item_name, category, price, stock_quantity " +
                             "FROM merchandise ORDER BY item_name ASC";
@@ -138,44 +135,118 @@ public class ReportDAO {
         return report;
     }
 
-    public UserActivityReport fetchUserActivityReport() throws SQLException {
+    public UserActivityReport fetchUserActivityReport(String timeRange, String searchQuery) throws SQLException {
         UserActivityReport report = new UserActivityReport();
+        String search = (searchQuery == null) ? "" : searchQuery.trim();
+
+        // Fixed strings only (never user input), so safe to concatenate.
+        String dateClause;
+        switch (timeRange == null ? "All Time" : timeRange) {
+            case "Today":      dateClause = " AND a.created_at >= CURDATE() "; break;
+            case "This Week":  dateClause = " AND a.created_at >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) "; break;
+            case "This Month": dateClause = " AND a.created_at >= DATE_SUB(CURDATE(), INTERVAL 1 MONTH) "; break;
+            default:           dateClause = ""; break;
+        }
+
+        String activitySql =
+                "SELECT a.created_at, u.username, a.action_type, a.details, a.category " +
+                        "FROM activity_logs a " +
+                        "JOIN users u ON a.user_id = u.user_id " +
+                        "WHERE (? = '' OR u.username LIKE ? OR a.details LIKE ? OR a.action_type LIKE ?) " +
+                        dateClause +
+                        "ORDER BY a.created_at DESC";
 
         try (Connection conn = getConnection()) {
-            String countSql =
-                    "SELECT " +
-                            "(SELECT COUNT(*) FROM teams) AS reg_teams, " +
-                            "(SELECT COUNT(*) FROM users WHERE role = 'Fan') AS reg_fans";
 
-            try (PreparedStatement ps = conn.prepareStatement(countSql);
-                 ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    report.setRegisteredTeams(rs.getInt("reg_teams"));
-                    report.setRegisteredFans(rs.getInt("reg_fans"));
+            List<Object[]> activities = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(activitySql)) {
+                String like = "%" + search + "%";
+                ps.setString(1, search);
+                ps.setString(2, like);
+                ps.setString(3, like);
+                ps.setString(4, like);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        activities.add(new Object[]{
+                                rs.getTimestamp("created_at"),
+                                rs.getString("username"),
+                                rs.getString("action_type"),
+                                rs.getString("details"),
+                                rs.getString("category")
+                        });
+                    }
                 }
             }
+            report.setRecentActivities(activities);
 
-            String logSql =
-                    "SELECT u.username, u.role, a.action_type, a.details, a.created_at " +
-                            "FROM activity_logs a " +
-                            "JOIN users u ON a.user_id = u.user_id " +
-                            "ORDER BY a.created_at DESC";
+            String fansSql =
+                    "SELECT u.full_name, u.username, t.team_name, u.status " +
+                            "FROM users u " +
+                            "LEFT JOIN teams t ON u.favorite_team_id = t.team_id " +
+                            "WHERE u.role = 'Fan' ORDER BY u.user_id DESC";
 
-            List<Object[]> logs = new ArrayList<>();
-            try (PreparedStatement ps = conn.prepareStatement(logSql);
+            List<Object[]> fans = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(fansSql);
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    logs.add(new Object[]{
-                            rs.getString("username"),
-                            rs.getString("role"),
-                            rs.getString("action_type"),
-                            rs.getString("details"),
-                            rs.getTimestamp("created_at")
+                    String profile = rs.getString("full_name") + " (@" + rs.getString("username") + ")";
+                    String affinity = rs.getString("team_name") != null ? rs.getString("team_name") : "—";
+                    fans.add(new Object[]{
+                            profile,
+                            affinity,
+                            "—",
+                            rs.getString("status")
                     });
                 }
             }
-            report.setActivityLogs(logs);
+            report.setRegisteredFans(fans);
+
+            String txSql =
+                    "SELECT tx.transaction_code, u.username, tx.tx_type, tx.payment_method, tx.details, tx.amount, tx.status " +
+                            "FROM transactions tx " +
+                            "JOIN users u ON tx.user_id = u.user_id " +
+                            "ORDER BY tx.created_at DESC";
+
+            List<Object[]> transactions = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(txSql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    transactions.add(new Object[]{
+                            rs.getString("transaction_code"),
+                            "@" + rs.getString("username"),
+                            rs.getString("tx_type"),
+                            rs.getString("payment_method"),
+                            rs.getString("details"),
+                            String.format("P%.2f", rs.getDouble("amount")),
+                            rs.getString("status")
+                    });
+                }
+            }
+            report.setTransactions(transactions);
+
+            String purchaseSql =
+                    "SELECT o.order_code, u.username, o.item_summary, o.delivery_info, o.total_amount, o.status " +
+                            "FROM orders o " +
+                            "JOIN users u ON o.user_id = u.user_id " +
+                            "ORDER BY o.created_at DESC";
+
+            List<Object[]> purchases = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(purchaseSql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    purchases.add(new Object[]{
+                            rs.getString("order_code"),
+                            "@" + rs.getString("username"),
+                            rs.getString("item_summary"),
+                            rs.getString("delivery_info"),
+                            String.format("P%.2f", rs.getDouble("total_amount")),
+                            rs.getString("status")
+                    });
+                }
+            }
+            report.setMerchandisePurchases(purchases);
         }
+
         return report;
     }
 }

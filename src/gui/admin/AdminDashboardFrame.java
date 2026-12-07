@@ -6,6 +6,7 @@ import gui.merch.panel.MerchandisePanel;
 import gui.tournament.TournamentPanel;
 import model.Admin;
 import gui.team.TeamManagementPanel;
+import gui.report.ReportDashboardPanel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -30,6 +31,7 @@ public class AdminDashboardFrame extends JFrame {
     private final TeamManagementPanel teamPanel = new TeamManagementPanel();
     private final TournamentPanel tournamentPanel = new TournamentPanel();
     private final MerchandisePanel merchandisePanel = new MerchandisePanel();
+    private final ReportDashboardPanel reportPanel = new ReportDashboardPanel();
     private final List<String> navKeys = new ArrayList<>();
     private final List<NavButton> navButtons = new ArrayList<>();
     private final Runnable onLogout;
@@ -50,7 +52,7 @@ public class AdminDashboardFrame extends JFrame {
         content.add(tournamentPanel, TOURNAMENTS);
         content.add(new PlaceholderPanel("MATCH MANAGEMENT"), MATCHES);
         content.add(merchandisePanel, MERCH);
-        content.add(new PlaceholderPanel("REPORTS"), REPORTS);
+        content.add(reportPanel, REPORTS);
 
         add(buildSidebar(), BorderLayout.WEST);
         add(content, BorderLayout.CENTER);

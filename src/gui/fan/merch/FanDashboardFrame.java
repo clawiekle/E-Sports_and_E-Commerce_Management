@@ -34,13 +34,19 @@ public class FanDashboardFrame extends JFrame {
     private final List<String> navKeys = new ArrayList<>();
     private final List<NavButton> navButtons = new ArrayList<>();
     private final Runnable onLogout;
+    private final Fan fan;
 
     public FanDashboardFrame(Fan fan, Runnable onLogout) {
         super("ESPORTS - Fan Portal");
+        this.fan = fan;
         this.onLogout = onLogout;
         this.dashboardPanel = new FanDashboardPanel(fan);
         this.merchandisePanel = new FanMerchandisePanel(fan);
         this.tournamentPanel = new FanTournamentPanel(fan);
+        this.dashboardPanel.setOnViewTournament(t -> {
+            showSection(TOURNAMENTS);
+            tournamentPanel.open(t);
+        });
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1120, 700);
@@ -144,6 +150,7 @@ public class FanDashboardFrame extends JFrame {
         int choice = JOptionPane.showConfirmDialog(this, "Log out of the fan portal?", "Logout",
                 JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (choice != JOptionPane.YES_OPTION) return;
+        new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.LOGOUT, "logged out");
         onLogout.run(); // opens the login screen first so the app never runs without a window
         dispose();
     }

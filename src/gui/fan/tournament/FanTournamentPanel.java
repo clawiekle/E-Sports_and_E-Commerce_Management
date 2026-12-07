@@ -165,6 +165,10 @@ public class FanTournamentPanel extends JPanel {
 
     // ------------------------------------------------------------- navigation
 
+    public void open(Tournament t) {
+        openTournament(t);
+    }
+
     private void showList() {
         if (viewCard != null) {
             stack.remove(viewCard);
@@ -226,7 +230,8 @@ public class FanTournamentPanel extends JPanel {
             setBorderPainted(false);
             setFocusPainted(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setPreferredSize(new Dimension(92, 30));
+            setMargin(new Insets(0, 0, 0, 0));
+            setPreferredSize(new Dimension(104, 30));
         }
 
         @Override protected void paintComponent(Graphics g) {

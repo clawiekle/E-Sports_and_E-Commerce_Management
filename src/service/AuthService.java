@@ -1,5 +1,6 @@
 package service;
 
+import dao.ActivityDAO;
 import dao.UserDAO;
 import model.User;
 
@@ -13,6 +14,7 @@ public class AuthService {
     public static final int MIN_PASSWORD = 6;
 
     private final UserDAO userDAO = new UserDAO();
+    private final ActivityDAO activityDAO = new ActivityDAO();
 
     public LoginResult login(String username, String password) throws SQLException {
         User user = userDAO.findByUsername(username.trim());
@@ -22,6 +24,7 @@ public class AuthService {
         if (!user.getPassword().equals(password)) {
             return new LoginResult(LoginResult.Status.WRONG_PASSWORD, null);
         }
+        activityDAO.logUserQuietly(user, ActivityDAO.LOGIN, "logged in");
         return new LoginResult(LoginResult.Status.SUCCESS, user);
     }
 
@@ -49,6 +52,8 @@ public class AuthService {
 
         try {
             userDAO.createFan(username, password);
+            model.User created = userDAO.findByUsername(username);
+            if (created != null) activityDAO.logUserQuietly(created, ActivityDAO.REGISTER, "created a fan account");
         } catch (SQLIntegrityConstraintViolationException dup) {
             return "That username is already taken.";
         }

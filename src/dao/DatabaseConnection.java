@@ -265,6 +265,13 @@ public class DatabaseConnection {
             );
             System.out.println("Table 'Activity Log' ready.");
 
+            // Who did it: lets the admin Reports > User Activities show what each user did
+            // (login, logout, register, purchase, tokens). Old rows keep these empty.
+            addColumnIfMissing(tempCon, "activity_log", "userID", "INT NULL");
+            addColumnIfMissing(tempCon, "activity_log", "username", "VARCHAR(100) NULL");
+            addColumnIfMissing(tempCon, "activity_log", "role", "VARCHAR(10) NULL");
+            addColumnIfMissing(tempCon, "activity_log", "activity_type", "VARCHAR(20) NULL");
+
         } catch (SQLException e) {
             System.err.println("Database error: " + e.getMessage());
             e.printStackTrace();

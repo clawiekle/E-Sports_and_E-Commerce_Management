@@ -3,6 +3,8 @@ package gui.fan;
 import gui.Theme;
 import gui.merch.ProfileBadge;
 import model.Fan;
+import model.Tournament;
+import java.util.function.Consumer;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -13,6 +15,7 @@ public class FanDashboardPanel extends JPanel {
 
     private final Fan fan;
     private final JLabel tokensValue = new JLabel("0", SwingConstants.CENTER);
+    private final FeaturedTournamentCard featured = new FeaturedTournamentCard();
 
     public FanDashboardPanel(Fan fan) {
         this.fan = fan;
@@ -49,6 +52,7 @@ public class FanDashboardPanel extends JPanel {
         north.setOpaque(false);
         north.add(top, BorderLayout.NORTH);
         north.add(cards, BorderLayout.CENTER);
+        north.add(featured, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
 
         refresh();
@@ -57,6 +61,11 @@ public class FanDashboardPanel extends JPanel {
     /** Reloads the numbers from the Fan object (called whenever the section is opened). */
     public void refresh() {
         tokensValue.setText(String.valueOf(fan.getTokens()));
+        featured.reload();
+    }
+
+    public void setOnViewTournament(Consumer<Tournament> onView) {
+        featured.setOnView(onView);
     }
 
     private JLabel valueLabel(String text) {

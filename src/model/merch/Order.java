@@ -52,8 +52,11 @@ public class Order {
     /** List of OrderItem (cast with (OrderItem) items.get(i)). */
     public SinglyLinkedList getItems() { return items; }
 
-    /** Order number shown on the receipt, e.g. ORD-000012. */
-    public String getOrderNo() { return String.format("ORD-%06d", orderID); }
+    /** Order number shown on the receipt, e.g. ES-2026-00012 (year of the order + running number). */
+    public String getOrderNo() {
+        int year = createdAt == null ? java.time.Year.now().getValue() : createdAt.getYear();
+        return String.format("ES-%d-%05d", year, orderID);
+    }
 
     public BigDecimal getSubtotal() {
         BigDecimal sum = BigDecimal.ZERO;

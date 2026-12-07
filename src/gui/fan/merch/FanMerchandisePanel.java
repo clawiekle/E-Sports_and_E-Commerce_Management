@@ -62,7 +62,9 @@ public class FanMerchandisePanel extends JPanel {
     void showProducts(Team team) { show(new FanProductsPanel(this, team)); }
     void showDetail(Merchandise product, Team team) { show(new FanProductDetailPanel(this, product, team)); }
     void showCart() { show(new FanCartPanel(this)); }
-    void showCheckout() { show(new FanCheckoutPanel(this)); }
+    void showCheckout() { show(new FanCheckoutPanel(this, null)); }
+    void showCheckout(ShippingInfo previous) { show(new FanCheckoutPanel(this, previous)); }
+    void showPayment(ShippingInfo shipping) { show(new FanPaymentPanel(this, shipping)); }
     void showReceipt(Order order) { show(new FanReceiptPanel(this, order)); }
 
     private void show(Component screen) {
@@ -165,6 +167,20 @@ public class FanMerchandisePanel extends JPanel {
         p.setBackground(Theme.CREAM);
         p.setBorder(new EmptyBorder(25, 25, 25, 25));
         return p;
+    }
+
+    /** Transparent scroll area whose content keeps its natural height (sits at the top, no stretching). */
+    static JScrollPane topScroll(JComponent content) {
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(content, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(holder, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        return scroll;
     }
 
     void warn(String message) {

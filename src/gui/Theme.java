@@ -20,6 +20,8 @@ public final class Theme {
     public static final Color LINE_GRAY = new Color(0xC8, 0xC6, 0xC2);     // divider lines
     public static final Color TEXT_DARK = new Color(0x14, 0x14, 0x14);     // dark text on cream / gray
     public static final Color TEXT_MUTED = new Color(0x78, 0x76, 0x72);    // captions, empty phrases
+    public static final Color FIELD_FILL = new Color(0xE9, 0xE4, 0xDA);    // checkout inputs
+    public static final Color PANEL_FILL = new Color(0xFB, 0xF7, 0xEC);    // checkout cards
     public static final Color SIDEBAR_MUTED = new Color(0x96, 0x82, 0x86); // "GENERAL" label
 
     // ---- fonts (all Segoe UI)

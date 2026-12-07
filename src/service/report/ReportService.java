@@ -37,8 +37,12 @@ public class ReportService {
     }
 
     public UserActivityReport getUserActivityReport() {
+        return getUserActivityReport("This Week", "");
+    }
+
+    public UserActivityReport getUserActivityReport(String timeRange, String searchQuery) {
         try {
-            return reportDAO.fetchUserActivityReport();
+            return reportDAO.fetchUserActivityReport(timeRange, searchQuery);
         } catch (SQLException e) {
             e.printStackTrace();
             return new UserActivityReport();

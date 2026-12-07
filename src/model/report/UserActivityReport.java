@@ -4,32 +4,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class UserActivityReport {
-    private int registeredTeams;
-    private int registeredFans;
-    private int totalPurchases;
-    private int tokenTransactions;
-    private List<Object[]> activityLogs;
+    private List<Object[]> recentActivities;
+    private List<Object[]> registeredFans;
+    private List<Object[]> transactions;
+    private List<Object[]> merchandisePurchases;
 
     public UserActivityReport() {
-        this.registeredTeams = 0;
-        this.registeredFans = 0;
-        this.totalPurchases = 0;
-        this.tokenTransactions = 0;
-        this.activityLogs = new ArrayList<>();
+        this.recentActivities = new ArrayList<>();
+        this.registeredFans = new ArrayList<>();
+        this.transactions = new ArrayList<>();
+        this.merchandisePurchases = new ArrayList<>();
     }
 
-    public int getRegisteredTeams() { return registeredTeams; }
-    public void setRegisteredTeams(int registeredTeams) { this.registeredTeams = registeredTeams; }
+    public List<Object[]> getRecentActivities() { return recentActivities; }
+    public void setRecentActivities(List<Object[]> recentActivities) { this.recentActivities = recentActivities; }
 
-    public int getRegisteredFans() { return registeredFans; }
-    public void setRegisteredFans(int registeredFans) { this.registeredFans = registeredFans; }
+    public List<Object[]> getRegisteredFans() { return registeredFans; }
+    public void setRegisteredFans(List<Object[]> registeredFans) { this.registeredFans = registeredFans; }
 
-    public int getTotalPurchases() { return totalPurchases; }
-    public void setTotalPurchases(int totalPurchases) { this.totalPurchases = totalPurchases; }
+    public List<Object[]> getTransactions() { return transactions; }
+    public void setTransactions(List<Object[]> transactions) { this.transactions = transactions; }
 
-    public int getTokenTransactions() { return tokenTransactions; }
-    public void setTokenTransactions(int tokenTransactions) { this.tokenTransactions = tokenTransactions; }
-
-    public List<Object[]> getActivityLogs() { return activityLogs; }
-    public void setActivityLogs(List<Object[]> activityLogs) { this.activityLogs = activityLogs; }
-}
+    public List<Object[]> getMerchandisePurchases() { return merchandisePurchases; }
+    public void setMerchandisePurchases(List<Object[]> merchandisePurchases) { this.merchandisePurchases = merchandisePurchases; }}

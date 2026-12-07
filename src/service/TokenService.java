@@ -16,6 +16,7 @@ public class TokenService {
     public int grantLoginReward(Fan fan) throws SQLException {
         userDAO.addTokens(fan.getUserId(), LOGIN_REWARD);
         fan.setTokens(userDAO.getTokens(fan.getUserId()));
+        new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.TOKENS, "earned +" + LOGIN_REWARD + " login tokens");
         return LOGIN_REWARD;
     }
 }
