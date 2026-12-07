@@ -86,7 +86,7 @@ class FanProductDetailPanel extends JPanel {
         JButton add = new Theme.Btn("Add to Cart", Theme.MAROON, Theme.INK);
         add.setEnabled(inStock);
         add.setPreferredSize(new Dimension(200, 42));
-        add.setMaximumSize(new Dimension(220, 42));
+        add.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42)); // fill the free width
         add.setAlignmentX(LEFT_ALIGNMENT);
         add.addActionListener(e -> addToCart());
         p.add(add);
@@ -108,14 +108,16 @@ class FanProductDetailPanel extends JPanel {
 
         JLabel l = new JLabel("Quantity");
         l.setFont(Theme.BOLD);
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel picker = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        picker.setOpaque(false);
+        picker.add(minus);
+        picker.add(qtyLabel);
+        picker.add(plus);
+        JPanel row = new JPanel(new BorderLayout());
         row.setOpaque(false);
         row.setAlignmentX(LEFT_ALIGNMENT);
-        row.add(l);
-        row.add(Box.createHorizontalStrut(6));
-        row.add(minus);
-        row.add(qtyLabel);
-        row.add(plus);
+        row.add(l, BorderLayout.WEST);
+        row.add(picker, BorderLayout.EAST);
         row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         return row;
     }

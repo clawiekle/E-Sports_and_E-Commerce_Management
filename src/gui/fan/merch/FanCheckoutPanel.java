@@ -107,21 +107,22 @@ class FanCheckoutPanel extends JPanel {
         card.add(title);
         card.add(Box.createVerticalStrut(14));
 
-        for (int i = 0; i < cart.getItems().size(); i++) {
-            CartItem item = (CartItem) cart.getItems().get(i);
+        dsa.SinglyLinkedList chosen = cart.selectedItems();
+        for (int i = 0; i < chosen.size(); i++) {
+            CartItem item = (CartItem) chosen.get(i);
             card.add(row(item.getQuantity() + " x " + item.getProduct().getName(), Money.format(item.getLineTotal()), false));
             card.add(Box.createVerticalStrut(6));
         }
         card.add(Box.createVerticalStrut(6));
         card.add(separator());
         card.add(Box.createVerticalStrut(8));
-        card.add(row("Subtotal", Money.format(cart.subtotal()), false));
+        card.add(row("Subtotal", Money.format(cart.selectedSubtotal()), false));
         card.add(Box.createVerticalStrut(6));
         card.add(row("Delivery fee", Money.format(OrderService.SHIPPING_FEE), false));
         card.add(Box.createVerticalStrut(8));
         card.add(separator());
         card.add(Box.createVerticalStrut(8));
-        card.add(row("Total", Money.format(cart.subtotal().add(OrderService.SHIPPING_FEE)), true));
+        card.add(row("Total", Money.format(cart.selectedSubtotal().add(OrderService.SHIPPING_FEE)), true));
         card.add(Box.createVerticalStrut(20));
 
         JButton place = new Theme.Btn("Place Order", Theme.MAROON, Theme.INK);
@@ -164,13 +165,13 @@ class FanCheckoutPanel extends JPanel {
         try {
             OrderResult result = controller.getOrderService().placeOrder(controller.getFan(),
                     nameField.getText(), phoneField.getText(), addressField.getText(),
-                    cityField.getText(), provinceField.getText(), cart.getItems());
+                    cityField.getText(), provinceField.getText(), cart.selectedItems());
             if (!result.isSuccess()) {
                 controller.warn(result.getError());
                 return;
             }
             Order order = result.getOrder();
-            cart.clear();                 // the order is saved, so the cart starts fresh
+            cart.removeSelected();        // the order is saved; unticked lines stay in the cart
             controller.showReceipt(order);
         } catch (SQLException ex) {
             controller.dbError("Could not place the order", ex);

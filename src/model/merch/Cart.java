@@ -33,6 +33,34 @@ public class Cart {
         return sum;
     }
 
+    /** Only the ticked lines (what checkout will buy). */
+    public SinglyLinkedList selectedItems() {
+        SinglyLinkedList out = new SinglyLinkedList();
+        for (int i = 0; i < items.size(); i++) {
+            CartItem it = (CartItem) items.get(i);
+            if (it.isSelected()) out.add(it);
+        }
+        return out;
+    }
+
+    public BigDecimal selectedSubtotal() {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (int i = 0; i < items.size(); i++) {
+            CartItem it = (CartItem) items.get(i);
+            if (it.isSelected()) sum = sum.add(it.getLineTotal());
+        }
+        return sum;
+    }
+
+    public boolean hasSelection() { return selectedItems().size() > 0; }
+
+    /** Removes the ticked lines (after they were ordered). */
+    public void removeSelected() {
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (((CartItem) items.get(i)).isSelected()) items.remove(i);
+        }
+    }
+
     /** Adds a product. Returns an error message, or null when added. */
     public String add(Merchandise product, int quantity) {
         if (quantity < 1) return "Quantity must be at least 1.";
