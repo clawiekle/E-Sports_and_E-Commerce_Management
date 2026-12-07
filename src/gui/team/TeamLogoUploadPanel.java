@@ -14,6 +14,7 @@ public class TeamLogoUploadPanel extends JPanel {
     private File imageFile;
     private boolean compactEditMode;
     private Consumer<File> fileSelected;
+    private String promptTitle = "Upload Team Logo";
     private static final Color FIELD = new Color(0xCC, 0xCB, 0xC7);
 
     public TeamLogoUploadPanel() {
@@ -67,6 +68,13 @@ public class TeamLogoUploadPanel extends JPanel {
                 return false;
             }
         });
+    }
+
+    /** Big text in the empty box, e.g. "Upload Product Image". */
+    public void setPromptTitle(String title) {
+        promptTitle = title;
+        setToolTipText("Click to browse or drag and drop a JPG or PNG image (maximum 5 MB)");
+        repaint();
     }
 
     public void setOnFileSelected(Consumer<File> action) { fileSelected = action; }
@@ -133,7 +141,7 @@ public class TeamLogoUploadPanel extends JPanel {
 
         g.setFont(new Font("Monospaced", Font.PLAIN, compactEditMode ? 17 : 21));
         g.setColor(new Color(0x66, 0x66, 0x66));
-        String title = "Upload Team Logo";
+        String title = promptTitle;
         FontMetrics metrics = g.getFontMetrics();
         int titleY = compactEditMode ? iconY + 58 : iconY + 99;
         g.drawString(title, centerX - metrics.stringWidth(title) / 2, titleY);

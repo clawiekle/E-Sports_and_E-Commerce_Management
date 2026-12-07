@@ -24,7 +24,7 @@ public class MerchandisePanel extends JPanel {
 
     private final MerchandiseService service;
     private final SearchBox searchBox = new SearchBox("Search team...", this::reloadTeams);
-    private final JPanel teamGrid = new JPanel(new WrapGridLayout(250, 245, 18));
+    private final JPanel teamGrid = new JPanel(new WrapGridLayout(200, 200, 22));
     private final JLabel emptyLabel = new JLabel("No merchandise has been added yet.", SwingConstants.CENTER);
 
     private final CardLayout cards = new CardLayout();
@@ -65,7 +65,7 @@ public class MerchandisePanel extends JPanel {
         titleRow.add(title, BorderLayout.WEST);
         titleRow.add(new ProfileBadge("Admin"), BorderLayout.EAST);
 
-        Banner banner = new Banner("Team Merchandise", "Add, edit and remove the products each team sells.");
+        Banner banner = new Banner("TEAM MERCHANDISE", "ADD, EDIT AND REMOVE THE PRODUCTS EACH TEAM SELLS.");
 
         JButton addBtn = new Theme.Btn("+ Add Product", Theme.MAROON, Theme.INK);
         addBtn.addActionListener(e -> showForm(null));
@@ -105,7 +105,7 @@ public class MerchandisePanel extends JPanel {
             SinglyLinkedList teams = service.getTeamsWithMerchandise(searchBox.getText());
             for (int i = 0; i < teams.size(); i++) {
                 TeamSummary summary = (TeamSummary) teams.get(i);
-                teamGrid.add(new TeamCard(summary, "View products", () -> showTeam(summary.getTeam())));
+                teamGrid.add(new TeamCard(summary, "View product", () -> showTeam(summary.getTeam())));
             }
             emptyLabel.setVisible(teams.isEmpty());
         } catch (SQLException ex) {

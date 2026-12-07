@@ -40,9 +40,7 @@ public class MerchandiseFormPanel extends JPanel {
     private final PlaceholderArea descArea = new PlaceholderArea("Enter product description...");
     private final JLabel errorLabel = new JLabel(" ");
 
-    private final ProductImage preview = new ProductImage(12);
-    private final CardLayout uploadCards = new CardLayout();
-    private final JPanel uploadBody = new JPanel(uploadCards);
+    private final gui.team.TeamLogoUploadPanel upload = new gui.team.TeamLogoUploadPanel();
     private File chosenFile;   // new picture picked in this form (null = keep the saved one when editing)
 
     public MerchandiseFormPanel(MerchandiseService service, Merchandise existing,
@@ -62,9 +60,7 @@ public class MerchandiseFormPanel extends JPanel {
         add(heading, BorderLayout.NORTH);
 
         Theme.Card card = new Theme.Card(CARD_BG, 14);
-        card.setLayout(new GridLayout(1, 2));
-        card.add(buildLeft());
-        card.add(buildRight());
+        buildCard(card);
 
         JScrollPane scroll = new JScrollPane(card, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -79,7 +75,6 @@ public class MerchandiseFormPanel extends JPanel {
         JPanel center = new JPanel(new BorderLayout());
         center.setOpaque(false);
         center.add(scroll, BorderLayout.CENTER);
-        center.add(errorLabel, BorderLayout.SOUTH);
         add(center, BorderLayout.CENTER);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 20, 0));
@@ -98,32 +93,51 @@ public class MerchandiseFormPanel extends JPanel {
 
     // ------------------------------------------------------------ columns
 
-    private JPanel buildLeft() {
-        JPanel p = column();
-        addRow(p, "Team", styleCombo(teamBox));
-        addRow(p, "Category", styleCombo(categoryBox));
-        addRow(p, "Product Name", style(nameField));
-        addRow(p, "Price", style(priceField));
-        addRow(p, "Stock", style(stockField));
-        return p;
-    }
+    /**
+     * Two columns on one grid, so the rows line up:
+     *   Team          | Product Image (spans Team .. Price, big enough for the picture)
+     *   Category      |
+     *   Product Name  |
+     *   Price         |
+     *   Stock         | Description   <- same row as Stock
+     */
+    private void buildCard(JPanel card) {
+        card.setLayout(new GridBagLayout());
+        card.setBorder(new EmptyBorder(24, 28, 24, 28));
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.BOTH;
+        c.anchor = GridBagConstraints.NORTHWEST;
+        c.weightx = 1;
+        c.insets = new Insets(0, 0, 16, 28);
 
-    private JPanel buildRight() {
-        JPanel p = column();
+        String[] labels = {"Team", "Category", "Product Name", "Price", "Stock"};
+        JComponent[] fields = {styleCombo(teamBox), styleCombo(categoryBox), style(nameField),
+                style(priceField), style(stockField)};
+        for (int i = 0; i < labels.length; i++) {
+            c.gridx = 0;
+            c.gridy = i;
+            c.weighty = 0;
+            card.add(row(labels[i], fields[i], 40), c);
+        }
 
-        JLabel upload = new JLabel("Product Image");
-        upload.setFont(Theme.BOLD);
-        upload.setAlignmentX(LEFT_ALIGNMENT);
-        p.add(upload);
-        p.add(Box.createVerticalStrut(6));
-        p.add(buildUploadBox());
-        p.add(Box.createVerticalStrut(18));
+        // product image: spans the first four rows
+        upload.setPromptTitle("Upload Product Image");
+        upload.setBackground(FIELD_BG);
+        upload.setPreferredSize(new Dimension(280, 250));
+        upload.setMinimumSize(new Dimension(220, 220));
+        upload.setOnFileSelected(this::setChosenFile);
+        JPanel imageCol = new JPanel(new BorderLayout(0, 6));
+        imageCol.setOpaque(false);
+        imageCol.add(boldLabel("Product Image"), BorderLayout.NORTH);
+        imageCol.add(upload, BorderLayout.CENTER);
+        c.gridx = 1;
+        c.gridy = 0;
+        c.gridheight = 4;
+        c.weighty = 1;
+        c.insets = new Insets(0, 0, 16, 0);
+        card.add(imageCol, c);
 
-        JLabel desc = new JLabel("Description");
-        desc.setFont(Theme.BOLD);
-        desc.setAlignmentX(LEFT_ALIGNMENT);
-        p.add(desc);
-        p.add(Box.createVerticalStrut(6));
+        // description: same row as Stock
         descArea.setLineWrap(true);
         descArea.setWrapStyleWord(true);
         descArea.setFont(Theme.BASE);
@@ -133,32 +147,27 @@ public class MerchandiseFormPanel extends JPanel {
         JScrollPane sp = new JScrollPane(descArea, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         sp.setBorder(null);
-        sp.setAlignmentX(LEFT_ALIGNMENT);
-        sp.setPreferredSize(new Dimension(200, 110));
-        sp.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-        p.add(sp);
-        return p;
+        c.gridy = 4;
+        c.gridheight = 1;
+        c.weighty = 0;
+        card.add(row("Description", sp, 70), c);
     }
 
-    private JPanel column() {
-        JPanel p = new JPanel();
-        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+    /** Label above a field of the given height. */
+    private JPanel row(String label, JComponent field, int height) {
+        JPanel p = new JPanel(new BorderLayout(0, 6));
         p.setOpaque(false);
-        p.setBorder(new EmptyBorder(24, 28, 24, 28));
+        field.setPreferredSize(new Dimension(200, height));
+        p.add(boldLabel(label), BorderLayout.NORTH);
+        p.add(field, BorderLayout.CENTER);
         return p;
     }
 
-    private void addRow(JPanel p, String label, JComponent field) {
-        JLabel l = new JLabel(label);
+    private static JLabel boldLabel(String text) {
+        JLabel l = new JLabel(text);
         l.setFont(Theme.BOLD);
-        l.setAlignmentX(LEFT_ALIGNMENT);
-        field.setAlignmentX(LEFT_ALIGNMENT);
-        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        field.setPreferredSize(new Dimension(200, 40));
-        p.add(l);
-        p.add(Box.createVerticalStrut(6));
-        p.add(field);
-        p.add(Box.createVerticalStrut(16));
+        l.setForeground(Color.BLACK);
+        return l;
     }
 
     private JTextField style(JTextField f) {
@@ -188,87 +197,10 @@ public class MerchandiseFormPanel extends JPanel {
 
     // ------------------------------------------------------------ upload box
 
-    private JComponent buildUploadBox() {
-        JPanel hint = new JPanel();
-        hint.setOpaque(false);
-        hint.setLayout(new BoxLayout(hint, BoxLayout.Y_AXIS));
-        JLabel a = new JLabel("Click to upload or drag and drop");
-        a.setFont(Theme.BOLD);
-        JLabel b = new JLabel("PNG or JPG, up to 5 MB");
-        b.setFont(Theme.SMALL);
-        b.setForeground(Theme.TEXT_MUTED);
-        a.setAlignmentX(CENTER_ALIGNMENT);
-        b.setAlignmentX(CENTER_ALIGNMENT);
-        hint.add(Box.createVerticalGlue());
-        hint.add(a);
-        hint.add(Box.createVerticalStrut(4));
-        hint.add(b);
-        hint.add(Box.createVerticalGlue());
-
-        uploadBody.setOpaque(false);
-        uploadBody.setBorder(new EmptyBorder(8, 8, 8, 8));
-        uploadBody.add(hint, "HINT");
-        uploadBody.add(preview, "PREVIEW");
-
-        // dashed border box
-        JPanel box = new JPanel(new BorderLayout()) {
-            @Override protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(FIELD_BG);
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
-                g2.setColor(new Color(0x88, 0x84, 0x80));
-                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f,
-                        new float[]{6f, 5f}, 0f));
-                g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 12, 12);
-                g2.dispose();
-            }
-        };
-        box.setOpaque(false);
-        box.add(uploadBody, BorderLayout.CENTER);
-        box.setAlignmentX(LEFT_ALIGNMENT);
-        box.setPreferredSize(new Dimension(200, 170));
-        box.setMaximumSize(new Dimension(Integer.MAX_VALUE, 170));
-        box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        // click to choose a file
-        MouseAdapter click = new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) { chooseFile(); }
-        };
-        for (Component c : new Component[]{box, uploadBody, hint, preview}) c.addMouseListener(click);
-
-        // drag and drop a file onto the box
-        TransferHandler drop = new TransferHandler() {
-            @Override public boolean canImport(TransferSupport s) { return s.isDataFlavorSupported(DataFlavor.javaFileListFlavor); }
-            @Override public boolean importData(TransferSupport s) {
-                if (!canImport(s)) return false;
-                try {
-                    List<?> files = (List<?>) s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
-                    if (!files.isEmpty()) setChosenFile((File) files.get(0));
-                    return true;
-                } catch (Exception ex) {
-                    return false;
-                }
-            }
-        };
-        for (JComponent c : new JComponent[]{box, uploadBody, hint, preview}) c.setTransferHandler(drop);
-        return box;
-    }
-
-    private void chooseFile() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PNG or JPG images", "png", "jpg", "jpeg"));
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            setChosenFile(chooser.getSelectedFile());
-        }
-    }
-
     // the service does the real validation (type and size) when the form is submitted
     private void setChosenFile(File file) {
         chosenFile = file;
-        preview.setFile(file);
-        uploadCards.show(uploadBody, "PREVIEW");
-        errorLabel.setText(" ");
+        upload.setImageFile(file);
     }
 
     // ------------------------------------------------------------ data
@@ -283,7 +215,7 @@ public class MerchandiseFormPanel extends JPanel {
             SinglyLinkedList categories = service.getCategories();
             for (int i = 0; i < categories.size(); i++) categoryBox.addItem(categories.get(i));
 
-            if (teams.isEmpty()) errorLabel.setText("There are no teams yet. Add a team first.");
+            if (teams.isEmpty()) SwingUtilities.invokeLater(() -> gui.CenterNotice.show(this, "There are no teams yet. Add a team first."));
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Could not load teams and categories: " + ex.getMessage(),
                     "Database error", JOptionPane.ERROR_MESSAGE);
@@ -306,8 +238,8 @@ public class MerchandiseFormPanel extends JPanel {
         stockField.setText(String.valueOf(existing.getStock()));
         descArea.setText(existing.getDescription() == null ? "" : existing.getDescription());
         if (existing.getImagePath() != null) {
-            preview.setPath(existing.getImagePath());
-            uploadCards.show(uploadBody, "PREVIEW");
+            File saved = new File(existing.getImagePath());
+            if (saved.isFile()) upload.setImageFile(saved);
         }
     }
 
@@ -323,7 +255,7 @@ public class MerchandiseFormPanel extends JPanel {
                     : service.update(existing, teamId, categoryId, nameField.getText(), priceField.getText(),
                     stockField.getText(), descArea.getText(), chosenFile);
             if (error != null) {
-                errorLabel.setText(error);
+                gui.CenterNotice.show(this, error);
                 return;
             }
             SuccessDialog.show(this, existing == null ? "Product Added" : "Product Updated",

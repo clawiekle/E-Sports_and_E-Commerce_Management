@@ -44,8 +44,8 @@ public class TournamentFormPanel extends JPanel {
     private final DatePickerField dateField = new DatePickerField();
     private final JSpinner hourSpinner = new JSpinner(new SpinnerNumberModel(12, 1, 12, 1));
     private final JSpinner minuteSpinner = new JSpinner(new SpinnerNumberModel(0, 0, 59, 1));
-    private final JToggleButton amBtn = new JToggleButton("AM");
-    private final JToggleButton pmBtn = new JToggleButton("PM");
+    private final JToggleButton amBtn = new AmPmButton("AM");
+    private final JToggleButton pmBtn = new AmPmButton("PM");
     private final PlaceholderArea descArea = new PlaceholderArea("Enter tournament description...");
     private final JLabel errorLabel = new JLabel(" ");
 
@@ -76,7 +76,6 @@ public class TournamentFormPanel extends JPanel {
         errorLabel.setForeground(new Color(170, 30, 30));
         errorLabel.setFont(Theme.BOLD);
         errorLabel.setBorder(new EmptyBorder(8, 4, 0, 0));
-        center.add(errorLabel, BorderLayout.SOUTH);
         add(center, BorderLayout.CENTER);
 
         // ---- Cancel / Create Tournament
@@ -175,7 +174,7 @@ public class TournamentFormPanel extends JPanel {
         p.add(Box.createVerticalStrut(24));
 
         // Tournament Date
-        p.add(left(label("Tournament Date", true)));
+        p.add(left(label("Tournament Dates (start - end)", true)));
         p.add(Box.createVerticalStrut(6));
         p.add(capHeight(dateField));
         p.add(Box.createVerticalStrut(24));
@@ -223,15 +222,6 @@ public class TournamentFormPanel extends JPanel {
 
         ButtonGroup ampm = new ButtonGroup();
         for (JToggleButton b : new JToggleButton[]{amBtn, pmBtn}) {
-            b.setFont(Theme.BOLD);
-            b.setFocusPainted(false);
-            b.setBackground(FIELD_BG);
-            b.setForeground(Color.BLACK);
-            b.setBorder(new EmptyBorder(8, 10, 8, 10));
-            b.addChangeListener(e -> {
-                b.setBackground(b.isSelected() ? Theme.MAROON : FIELD_BG);
-                b.setForeground(b.isSelected() ? Color.WHITE : Color.BLACK);
-            });
             ampm.add(b);
         }
         amBtn.setSelected(true);
@@ -264,7 +254,7 @@ public class TournamentFormPanel extends JPanel {
             for (int i = 0; i < games.size(); i++)
                 gameBox.addItem((Game) games.get(i));   // cast Object back to Game
         } catch (SQLException ex) {
-            errorLabel.setText("Could not load games: " + ex.getMessage());
+            showError("Could not load games: " + ex.getMessage());
         }
     }
 
@@ -281,7 +271,7 @@ public class TournamentFormPanel extends JPanel {
 
         LocalDateTime start = existing.getStartDateTime();
         if (start != null) {
-            dateField.setDate(start.toLocalDate());
+            dateField.setRange(start.toLocalDate(), existing.getEndDate());
             int h = start.getHour();
             hourSpinner.setValue(h % 12 == 0 ? 12 : h % 12);
             minuteSpinner.setValue(start.getMinute());
@@ -294,24 +284,24 @@ public class TournamentFormPanel extends JPanel {
         errorLabel.setText(" ");
 
         if (nameField.getText().trim().isEmpty()) {
-            errorLabel.setText("Please enter a tournament name.");
+            showError("Please enter a tournament name.");
             return;
         }
         Game game = (Game) gameBox.getSelectedItem();
         if (game == null || game.getId() == 0) {
-            errorLabel.setText("Please select a game.");
+            showError("Please select a game.");
             return;
         }
         int maxTeams = selected(teamButtons, Tournament.TEAM_OPTIONS);
-        if (maxTeams == 0) { errorLabel.setText("Please select the maximum number of teams."); return; }
+        if (maxTeams == 0) { showError("Please select the maximum number of teams."); return; }
         int bestOf = selected(formatButtons, Tournament.BEST_OF_OPTIONS);
-        if (bestOf == 0)   { errorLabel.setText("Please select a match format."); return; }
+        if (bestOf == 0)   { showError("Please select a match format."); return; }
         if (dateField.getDate() == null) {
-            errorLabel.setText("Please pick a tournament date.");
+            showError("Please pick the tournament dates.");
             return;
         }
         if (dateField.getDate().isBefore(minDate()) && existing == null) {
-            errorLabel.setText("Tournament date must be after today.");
+            showError("Tournament date must be after today.");
             return;
         }
 
@@ -322,21 +312,108 @@ public class TournamentFormPanel extends JPanel {
         t.setMaxTeams(maxTeams);
         t.setBestOf(bestOf);
         t.setStartDateTime(readDateTime());
+        t.setEndDate(dateField.getEndDate());
         t.setDescription(descArea.getText().trim());   // needs Tournament.setDescription(String)
 
         try {
             String error = (existing == null) ? service.create(t) : service.update(t);
             if (error != null) {
-                errorLabel.setText(error);
+                showError(error);
                 return;
             }
             onDone.run();
         } catch (SQLException ex) {
-            errorLabel.setText("Database error: " + ex.getMessage());
+            showError("Database error: " + ex.getMessage());
         }
     }
 
     // ----------------------------------------------------------------- helpers
+
+    private javax.swing.Timer noticeTimer;
+    private JComponent notice;
+
+    /** Shows the message in a box in the middle of the form so it cannot be missed; it fades after 3 s or on click. */
+    private void showError(String message) {
+        JRootPane root = SwingUtilities.getRootPane(this);
+        if (root == null) {   // not on screen yet
+            JOptionPane.showMessageDialog(this, message, "Notice", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        JLayeredPane layer = root.getLayeredPane();
+        hideNotice();
+
+        JLabel text = new JLabel("<html><div style='text-align:center;'>" + message + "</div></html>",
+                SwingConstants.CENTER);
+        text.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        text.setForeground(Theme.MAROON);
+
+        JLabel icon = new JLabel("!", SwingConstants.CENTER) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.MAROON);
+                g2.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        icon.setFont(new Font("Segoe UI", Font.BOLD, 18));
+        icon.setForeground(Color.WHITE);
+        icon.setPreferredSize(new Dimension(32, 32));
+        JPanel iconRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        iconRow.setOpaque(false);
+        iconRow.add(icon);
+
+        JPanel box = new JPanel(new BorderLayout(0, 10)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(0, 0, 0, 40));                       // soft shadow
+                g2.fillRoundRect(3, 4, getWidth() - 4, getHeight() - 4, 18, 18);
+                g2.setColor(Color.WHITE);
+                g2.fillRoundRect(0, 0, getWidth() - 4, getHeight() - 5, 18, 18);
+                g2.setColor(Theme.MAROON);
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRoundRect(1, 1, getWidth() - 6, getHeight() - 7, 18, 18);
+                g2.dispose();
+            }
+        };
+        box.setOpaque(false);
+        box.setBorder(new EmptyBorder(18, 28, 22, 32));
+        box.add(iconRow, BorderLayout.NORTH);
+        box.add(text, BorderLayout.CENTER);
+
+        Dimension size = box.getPreferredSize();
+        int w = Math.max(320, Math.min(460, size.width));
+        text.setPreferredSize(null);
+        box.setSize(w, box.getPreferredSize().height);
+        Point center = SwingUtilities.convertPoint(this, getWidth() / 2, getHeight() / 2, layer);
+        box.setLocation(center.x - box.getWidth() / 2, center.y - box.getHeight() / 2);
+        box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        box.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) { hideNotice(); }
+        });
+
+        notice = box;
+        layer.add(box, JLayeredPane.POPUP_LAYER);
+        layer.revalidate();
+        layer.repaint();
+        Toolkit.getDefaultToolkit().beep();
+
+        noticeTimer = new javax.swing.Timer(3000, e -> hideNotice());
+        noticeTimer.setRepeats(false);
+        noticeTimer.start();
+    }
+
+    private void hideNotice() {
+        if (noticeTimer != null) noticeTimer.stop();
+        if (notice != null && notice.getParent() != null) {
+            Container parent = notice.getParent();
+            parent.remove(notice);
+            parent.repaint();
+        }
+        notice = null;
+    }
 
     private LocalDateTime readDateTime() {
         int h = (Integer) hourSpinner.getValue() % 12;      // 12 -> 0
@@ -386,6 +463,38 @@ public class TournamentFormPanel extends JPanel {
     }
 
     // =========================================================== inner classes
+
+    /** AM / PM choice: the selected one uses the same maroon and white text as the Create Tournament button. */
+    private static class AmPmButton extends JToggleButton {
+        AmPmButton(String text) {
+            super(text);
+            setFont(Theme.BOLD);
+            setFocusPainted(false);
+            setBorderPainted(false);
+            setContentAreaFilled(false);
+            setOpaque(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(54, 40));
+            addChangeListener(e -> repaint());
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Color fill = isSelected() ? Theme.MAROON
+                    : getModel().isRollover() ? new Color(185, 183, 179) : FIELD_BG;
+            g2.setColor(fill);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+            g2.setColor(isSelected() ? Color.WHITE : Color.BLACK);
+            g2.setFont(getFont());
+            FontMetrics fm = g2.getFontMetrics();
+            g2.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2,
+                    (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+            g2.dispose();
+        }
+    }
 
     /** Rounded background panel. */
     private static class RoundedPanel extends JPanel {
@@ -442,11 +551,11 @@ public class TournamentFormPanel extends JPanel {
         g2.dispose();
     }
 
-    /** "Pick a Date" field: click it (or the calendar icon) to open the calendar popup. */
+    /** "Pick the dates" field: click it to open the calendar and choose the first and last day. */
     private static class DatePickerField extends JPanel {
-        private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("MMMM d, yyyy");
-        private final PlaceholderField display = new PlaceholderField("Pick a Date");
-        private LocalDate date;
+        private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("MMM d, yyyy");
+        private final PlaceholderField display = new PlaceholderField("Pick start and end dates");
+        private LocalDate start, end;
 
         DatePickerField() {
             setLayout(new BorderLayout());
@@ -475,21 +584,28 @@ public class TournamentFormPanel extends JPanel {
             addMouseListener(open);
         }
 
-        LocalDate getDate() { return date; }
+        /** First day (null when nothing is picked). */
+        LocalDate getDate() { return start; }
 
-        void setDate(LocalDate d) {
-            date = d;
-            display.setText(d == null ? "" : d.format(FMT));
+        /** Last day (same as the first day for a one-day tournament). */
+        LocalDate getEndDate() { return end == null ? start : end; }
+
+        void setRange(LocalDate s, LocalDate e) {
+            start = s;
+            end = (e == null || s == null || e.isBefore(s)) ? s : e;
+            if (start == null) display.setText("");
+            else if (end.equals(start)) display.setText(start.format(FMT));
+            else display.setText(start.format(FMT) + "  -  " + end.format(FMT));
         }
 
         private void showPopup() {
             JPopupMenu popup = new JPopupMenu();
             popup.setOpaque(false);
             popup.setBorder(BorderFactory.createEmptyBorder());
-            popup.add(new CalendarPanel(date, minDate(),
-                    picked -> setDate(picked),
+            popup.add(new CalendarPanel(start, end, minDate(),
+                    (s, e) -> setRange(s, e),
                     () -> popup.setVisible(false)));
-            popup.show(this, 0, getHeight() + 2);   // use -getHeight() - 30 to overlay the field instead
+            popup.show(this, 0, getHeight() + 2);
         }
     }
 
@@ -498,9 +614,10 @@ public class TournamentFormPanel extends JPanel {
         private static final Color FADED = new Color(200, 200, 200);
 
         private final LocalDate min;
-        private final Consumer<LocalDate> onPick;
+        private final java.util.function.BiConsumer<LocalDate, LocalDate> onPick;
         private final Runnable onClose;
-        private LocalDate pending;                 // day clicked but not yet confirmed with Done
+        private LocalDate pendingStart, pendingEnd;   // range clicked but not yet confirmed with Done
+        private final JLabel rangeHint = new JLabel(" ");
         private YearMonth shown;
 
         private final JPanel grid = new JPanel(new GridLayout(0, 7, 0, 4));
@@ -508,17 +625,19 @@ public class TournamentFormPanel extends JPanel {
         private final NavButton prev = new NavButton("<");
         private final NavButton next = new NavButton(">");
 
-        CalendarPanel(LocalDate selected, LocalDate min, Consumer<LocalDate> onPick, Runnable onClose) {
+        CalendarPanel(LocalDate selected, LocalDate selectedEnd, LocalDate min,
+                      java.util.function.BiConsumer<LocalDate, LocalDate> onPick, Runnable onClose) {
             this.min = min;
             this.onPick = onPick;
             this.onClose = onClose;
-            this.pending = selected;
+            this.pendingStart = selected;
+            this.pendingEnd = selectedEnd;
             this.shown = YearMonth.from(selected != null && !selected.isBefore(min) ? selected : min);
 
             setOpaque(false);
             setLayout(new BorderLayout(0, 8));
             setBorder(new EmptyBorder(16, 20, 12, 20));
-            setPreferredSize(new Dimension(380, 330));
+            setPreferredSize(new Dimension(380, 360));
 
             // header: [<]  October 2026  [>]
             title.setFont(new Font("Segoe UI", Font.PLAIN, 15));
@@ -539,12 +658,15 @@ public class TournamentFormPanel extends JPanel {
             // footer: [Done]
             JButton done = new Theme.Btn("Done", Theme.MAROON, Color.WHITE);
             done.addActionListener(e -> {
-                if (pending != null) onPick.accept(pending);
+                if (pendingStart != null) onPick.accept(pendingStart, pendingEnd == null ? pendingStart : pendingEnd);
                 onClose.run();
             });
-            JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            rangeHint.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            rangeHint.setForeground(new Color(110, 110, 110));
+            JPanel footer = new JPanel(new BorderLayout());
             footer.setOpaque(false);
-            footer.add(done);
+            footer.add(rangeHint, BorderLayout.CENTER);
+            footer.add(done, BorderLayout.EAST);
             add(footer, BorderLayout.SOUTH);
 
             prev.addActionListener(e -> { shown = shown.minusMonths(1); rebuild(); });
@@ -560,6 +682,29 @@ public class TournamentFormPanel extends JPanel {
             g2.setColor(new Color(225, 225, 225));
             g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
             g2.dispose();
+        }
+
+        /** 1st click = first day, 2nd click = last day, a 3rd click starts a new range. */
+        private void pick(LocalDate day) {
+            if (pendingStart == null || pendingEnd != null) {
+                pendingStart = day;
+                pendingEnd = null;
+            } else if (day.isBefore(pendingStart)) {
+                pendingStart = day;
+            } else {
+                pendingEnd = day;
+            }
+        }
+
+        private void updateHint() {
+            DateTimeFormatter f = DateTimeFormatter.ofPattern("MMM d");
+            if (pendingStart == null) rangeHint.setText("Click the first day of the tournament");
+            else if (pendingEnd == null) rangeHint.setText("Start: " + pendingStart.format(f) + "  -  now click the last day");
+            else {
+                long days = java.time.temporal.ChronoUnit.DAYS.between(pendingStart, pendingEnd) + 1;
+                rangeHint.setText(pendingStart.format(f) + " - " + pendingEnd.format(f)
+                        + "  (" + days + (days == 1 ? " day)" : " days)"));
+            }
         }
 
         private void rebuild() {
@@ -589,10 +734,14 @@ public class TournamentFormPanel extends JPanel {
             for (int d = 1; d <= shown.lengthOfMonth(); d++) {
                 LocalDate day = shown.atDay(d);
                 boolean allowed = !day.isBefore(min);                 // only dates after today
-                DayButton b = new DayButton(d, allowed, day.equals(pending), day.equals(today));
-                if (allowed) b.addActionListener(e -> { pending = day; rebuild(); });
+                boolean picked = day.equals(pendingStart) || day.equals(pendingEnd);
+                boolean inRange = pendingStart != null && pendingEnd != null
+                        && day.isAfter(pendingStart) && day.isBefore(pendingEnd);
+                DayButton b = new DayButton(d, allowed, picked, inRange, day.equals(today));
+                if (allowed) b.addActionListener(e -> { pick(day); rebuild(); });
                 grid.add(b);
             }
+            updateHint();
             grid.revalidate();
             grid.repaint();
         }
@@ -626,12 +775,14 @@ public class TournamentFormPanel extends JPanel {
         /** One day cell: past days are visible but gray and not clickable; the picked day is filled maroon. */
         private static class DayButton extends JButton {
             private static final Color PAST = new Color(140, 140, 140);
-            private final boolean allowed, picked, today;
+            private static final Color RANGE = new Color(0xEE, 0xD5, 0xDA);   // light maroon between the two days
+            private final boolean allowed, picked, inRange, today;
 
-            DayButton(int day, boolean allowed, boolean picked, boolean today) {
+            DayButton(int day, boolean allowed, boolean picked, boolean inRange, boolean today) {
                 super(String.valueOf(day));
                 this.allowed = allowed;
                 this.picked = picked;
+                this.inRange = inRange;
                 this.today = today;
                 setFont(Theme.BASE);
                 setFocusPainted(false);
@@ -650,6 +801,9 @@ public class TournamentFormPanel extends JPanel {
                 int x = (getWidth() - size) / 2, y = (getHeight() - size) / 2;
                 if (picked) {
                     g2.setColor(Theme.MAROON);
+                    g2.fillRoundRect(x, y, size, size, 12, 12);
+                } else if (inRange) {
+                    g2.setColor(RANGE);
                     g2.fillRoundRect(x, y, size, size, 12, 12);
                 } else if (today) {                                // thin ring so today is easy to spot
                     g2.setColor(PAST);

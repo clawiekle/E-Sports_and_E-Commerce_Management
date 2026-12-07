@@ -23,6 +23,7 @@ public class Tournament {
     private int maxTeams;
     private int bestOf = 3;
     private LocalDateTime startDateTime;
+    private java.time.LocalDate endDate;
     private Status status = Status.UPCOMING;
     private int registeredTeams;
     private String description;
@@ -57,6 +58,33 @@ public class Tournament {
     public void setBestOf(int bestOf) { this.bestOf = bestOf; }
 
     public LocalDateTime getStartDateTime() { return startDateTime; }
+
+    /** Last day of the tournament (same as the start day when it is a one-day event). */
+    public java.time.LocalDate getEndDate() {
+        if (endDate != null) return endDate;
+        return startDateTime == null ? null : startDateTime.toLocalDate();
+    }
+    public void setEndDate(java.time.LocalDate endDate) { this.endDate = endDate; }
+
+    /** Number of days the tournament runs (1 for a one-day event). */
+    public int getDayCount() {
+        if (startDateTime == null || getEndDate() == null) return 1;
+        long days = java.time.temporal.ChronoUnit.DAYS.between(startDateTime.toLocalDate(), getEndDate()) + 1;
+        return (int) Math.max(1, days);
+    }
+
+    /** "Oct 17, 2026", "Oct 17-18, 2026", "Oct 30 - Nov 2, 2026" or "Dec 30, 2026 - Jan 2, 2027". */
+    public String getDateRangeText() {
+        if (startDateTime == null) return "-";
+        java.time.LocalDate s = startDateTime.toLocalDate();
+        java.time.LocalDate e = getEndDate();
+        java.time.format.DateTimeFormatter full = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy");
+        if (e == null || !e.isAfter(s)) return s.format(full);
+        if (s.getYear() != e.getYear()) return s.format(full) + " - " + e.format(full);
+        java.time.format.DateTimeFormatter md = java.time.format.DateTimeFormatter.ofPattern("MMM d");
+        if (s.getMonth() == e.getMonth()) return s.format(md) + "-" + e.getDayOfMonth() + ", " + e.getYear();
+        return s.format(md) + " - " + e.format(md) + ", " + e.getYear();
+    }
     public void setStartDateTime(LocalDateTime startDateTime) { this.startDateTime = startDateTime; }
 
     public Status getStatus() { return status; }

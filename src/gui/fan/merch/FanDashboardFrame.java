@@ -7,6 +7,7 @@ import gui.fan.TokenRewardOverlay;
 import gui.admin.AdminDashboardFrame.Logo;
 import gui.admin.AdminDashboardFrame.NavButton;
 import model.Fan;
+import gui.fan.tournament.FanTournamentPanel;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -29,6 +30,7 @@ public class FanDashboardFrame extends JFrame {
     private final JPanel content = new JPanel(cards);
     private final FanDashboardPanel dashboardPanel;
     private final FanMerchandisePanel merchandisePanel;
+    private final FanTournamentPanel tournamentPanel;
     private final List<String> navKeys = new ArrayList<>();
     private final List<NavButton> navButtons = new ArrayList<>();
     private final Runnable onLogout;
@@ -38,6 +40,7 @@ public class FanDashboardFrame extends JFrame {
         this.onLogout = onLogout;
         this.dashboardPanel = new FanDashboardPanel(fan);
         this.merchandisePanel = new FanMerchandisePanel(fan);
+        this.tournamentPanel = new FanTournamentPanel(fan);
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1120, 700);
@@ -47,7 +50,7 @@ public class FanDashboardFrame extends JFrame {
 
         content.setBackground(Theme.CREAM);
         content.add(dashboardPanel, DASHBOARD);
-        content.add(new PlaceholderPanel("TOURNAMENTS"), TOURNAMENTS);
+        content.add(tournamentPanel, TOURNAMENTS);
         content.add(merchandisePanel, MERCH);
         content.add(new PlaceholderPanel("MY ACTIVITY"), ACTIVITY);
 
@@ -128,6 +131,7 @@ public class FanDashboardFrame extends JFrame {
         }
         cards.show(content, key);
         if (DASHBOARD.equals(key)) dashboardPanel.refresh();
+        if (TOURNAMENTS.equals(key)) tournamentPanel.refresh();
         if (MERCH.equals(key)) merchandisePanel.refresh(); // reload from the database each time it opens
     }
 

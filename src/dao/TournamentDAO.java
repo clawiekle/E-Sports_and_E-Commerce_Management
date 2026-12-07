@@ -14,9 +14,29 @@ import java.time.LocalDateTime;
 
 public class TournamentDAO {
 
+    private static boolean schemaChecked = false;
+
+    /** Adds the end_date column the first time it is needed (older databases do not have it). */
+    public TournamentDAO() {
+        if (schemaChecked) return;
+        try {
+            Connection conn = DatabaseConnection.getConnection();
+            try (ResultSet rs = conn.getMetaData().getColumns(null, null, "tournament_table", "end_date")) {
+                if (!rs.next()) {
+                    try (Statement st = conn.createStatement()) {
+                        st.executeUpdate("ALTER TABLE tournament_table ADD COLUMN end_date DATE NULL AFTER start_datetime");
+                    }
+                }
+            }
+            schemaChecked = true;
+        } catch (SQLException ex) {
+            System.err.println("Could not check tournament_table.end_date: " + ex.getMessage());
+        }
+    }
+
     private static final String SELECT =
             "SELECT tr.tournamentID, tr.tournament_name, tr.gameID, g.game_name, tr.max_teams, tr.best_of, " +
-                    "tr.start_datetime, tr.status, " +
+                    "tr.start_datetime, tr.end_date, tr.status, " +
                     "(SELECT COUNT(*) FROM tournament_teams_table tt WHERE tt.tournamentID = tr.tournamentID) AS team_count " +
                     "FROM tournament_table tr JOIN games_table g ON tr.gameID = g.gameID ";
 
@@ -64,6 +84,8 @@ public class TournamentDAO {
         t.setBestOf(rs.getInt("best_of"));
         Timestamp ts = rs.getTimestamp("start_datetime");
         t.setStartDateTime(ts == null ? null : ts.toLocalDateTime());
+        java.sql.Date end = rs.getDate("end_date");
+        t.setEndDate(end == null ? null : end.toLocalDate());
         String status = rs.getString("status");
         t.setStatus(status == null ? Tournament.Status.UPCOMING : Tournament.Status.valueOf(status));
         t.setRegisteredTeams(rs.getInt("team_count"));
@@ -84,8 +106,8 @@ public class TournamentDAO {
     }
 
     public void add(Tournament t) throws SQLException {
-        String sql = "INSERT INTO tournament_table (tournament_name, gameID, max_teams, best_of, start_datetime, status) " +
-                "VALUES (?, ?, ?, ?, ?, 'UPCOMING')";
+        String sql = "INSERT INTO tournament_table (tournament_name, gameID, max_teams, best_of, start_datetime, end_date, status) " +
+                "VALUES (?, ?, ?, ?, ?, ?, 'UPCOMING')";
         Connection conn = DatabaseConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, t.getTournamentName());
@@ -93,6 +115,7 @@ public class TournamentDAO {
             ps.setInt(3, t.getMaxTeams());
             ps.setInt(4, t.getBestOf());
             ps.setTimestamp(5, Timestamp.valueOf(t.getStartDateTime()));
+            ps.setDate(6, java.sql.Date.valueOf(t.getEndDate()));
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) t.setTournamentID(keys.getInt(1));
@@ -102,7 +125,7 @@ public class TournamentDAO {
 
     public void update(Tournament t) throws SQLException {
         String sql = "UPDATE tournament_table SET tournament_name = ?, gameID = ?, max_teams = ?, " +
-                "best_of = ?, start_datetime = ? WHERE tournamentID = ?";
+                "best_of = ?, start_datetime = ?, end_date = ? WHERE tournamentID = ?";
         Connection conn = DatabaseConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, t.getTournamentName());
@@ -110,7 +133,8 @@ public class TournamentDAO {
             ps.setInt(3, t.getMaxTeams());
             ps.setInt(4, t.getBestOf());
             ps.setTimestamp(5, Timestamp.valueOf(t.getStartDateTime()));
-            ps.setInt(6, t.getTournamentID());
+            ps.setDate(6, java.sql.Date.valueOf(t.getEndDate()));
+            ps.setInt(7, t.getTournamentID());
             ps.executeUpdate();
         }
     }

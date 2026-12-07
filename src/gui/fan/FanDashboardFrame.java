@@ -1,6 +1,7 @@
 package gui.fan;
 
 import model.Fan;
+import gui.fan.tournament.FanTournamentPanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -20,11 +21,13 @@ public class FanDashboardFrame extends JFrame {
     private final Fan fan;
     private final Runnable onLogout;
     private final JLabel tokensValue = new JLabel("0", SwingConstants.CENTER);
+    private final FanTournamentPanel tournamentPanel;
 
-    public FanDashboardFrame(Fan fan, Runnable onLogout) {
+    public FanDashboardFrame(Fan fan, Runnable onLogout, FanTournamentPanel tournamentPanel) {
         super("E-SPORTS - Fan Portal");
         this.fan = fan;
         this.onLogout = onLogout;
+        this.tournamentPanel = tournamentPanel;
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1120, 700);

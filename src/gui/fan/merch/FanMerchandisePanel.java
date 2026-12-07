@@ -28,6 +28,7 @@ public class FanMerchandisePanel extends JPanel {
     private Component current;
     private int cardCounter = 0;
     private JButton cartButton; // the Cart button of the screen on display
+    private CartIconButton cartIcon; // the cart icon of the screen on display
 
     public FanMerchandisePanel(Fan fan) {
         this(fan, new MerchandiseService(), new OrderService());
@@ -80,13 +81,7 @@ public class FanMerchandisePanel extends JPanel {
     JPanel createHeader(String title, Runnable onBack) {
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         left.setOpaque(false);
-        if (onBack != null) {
-            JButton back = new Theme.Btn("< Back", Theme.MAROON_LIGHT, Theme.INK);
-            back.setMargin(new Insets(0, 0, 0, 0));
-            back.setPreferredSize(new Dimension(90, 38));
-            back.addActionListener(e -> onBack.run());
-            left.add(back);
-        }
+        if (onBack != null) left.add(backArrow(onBack));
         JLabel label = new JLabel(title);
         label.setFont(Theme.TITLE);
         label.setForeground(Color.BLACK);
@@ -106,9 +101,62 @@ public class FanMerchandisePanel extends JPanel {
         return header;
     }
 
-    /** Refreshes the number on the Cart button after something was added or changed. */
+    /** Header for the team / product screens: optional square back arrow and title, fan badge on the right. */
+    JPanel createTopBar(String title, Runnable onBack) {
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        left.setOpaque(false);
+        if (onBack != null) left.add(backArrow(onBack));
+        if (title != null) {
+            JLabel label = new JLabel(title);
+            label.setFont(Theme.TITLE);
+            label.setForeground(Color.BLACK);
+            left.add(label);
+        }
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(left, BorderLayout.WEST);
+        header.add(new ProfileBadge(fan.getUsername()), BorderLayout.EAST);
+        return header;
+    }
+
+    /** Outlined cart icon with a red number dot; opens the cart. */
+    JButton createCartIcon() {
+        cartIcon = new CartIconButton(cart::totalQuantity);
+        cartIcon.addActionListener(e -> showCart());
+        return cartIcon;
+    }
+
+    /** Grey square "<" back button (same as the other screens). */
+    static JButton backArrow(Runnable onBack) {
+        JButton back = new JButton() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getModel().isRollover() ? new Color(0xD0, 0xCF, 0xCB) : new Color(0xE2, 0xE1, 0xDD));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+                g2.setColor(new Color(0x55, 0x55, 0x55));
+                g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                int cx = getWidth() / 2, cy = getHeight() / 2;
+                g2.drawLine(cx + 3, cy - 7, cx - 3, cy);
+                g2.drawLine(cx - 3, cy, cx + 3, cy + 7);
+                g2.dispose();
+            }
+        };
+        back.setPreferredSize(new Dimension(40, 40));
+        back.setContentAreaFilled(false);
+        back.setBorderPainted(false);
+        back.setFocusPainted(false);
+        back.setRolloverEnabled(true);
+        back.setToolTipText("Back");
+        back.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        back.addActionListener(e -> onBack.run());
+        return back;
+    }
+
+    /** Refreshes the number on the Cart button / icon after something was added or changed. */
     void updateCartButton() {
         if (cartButton != null) cartButton.setText("Cart (" + cart.totalQuantity() + ")");
+        if (cartIcon != null) cartIcon.repaint();
     }
 
     /** Standard padded page used by every fan screen. */

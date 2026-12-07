@@ -2,82 +2,106 @@ package gui.merch;
 
 import gui.Theme;
 import model.Team;
-import model.merch.*;
+import model.merch.TeamSummary;
+import gui.team.TeamLogo;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
-/** Card for one team: round initials badge, name, game, product count and an action button. */
-public class TeamCard extends Theme.Card {
+/**
+ * "Select a team" card: grey card with a maroon outline, the team logo,
+ * a small "Team" caption, the team name in big letters and a small "View product" button.
+ */
+public class TeamCard extends JPanel {
+
+    private static final Color FILL = new Color(0xDD, 0xDC, 0xD8);
 
     public TeamCard(TeamSummary summary, String buttonText, Runnable onClick) {
-        super(Theme.CARD_GRAY, 20);
         Team team = summary.getTeam();
-        setLayout(new BorderLayout(0, 10));
-        setBorder(new EmptyBorder(20, 20, 18, 20));
+        setOpaque(false);
+        setLayout(new GridBagLayout());
+        setBorder(new EmptyBorder(14, 14, 16, 14));
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        setToolTipText(summary.getProductCount() + (summary.getProductCount() == 1 ? " product" : " products"));
 
-        // round badge with the first letters of the team name
-        String initials = initials(team.getTeamName());
-        JComponent badge = new JComponent() {
+        JPanel column = new JPanel();
+        column.setOpaque(false);
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+
+        TeamLogo logo = new TeamLogo(team, 52);
+        logo.setAlignmentX(CENTER_ALIGNMENT);
+
+        JLabel caption = new JLabel("Team");
+        caption.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        caption.setForeground(new Color(0x55, 0x55, 0x55));
+        caption.setAlignmentX(CENTER_ALIGNMENT);
+
+        JLabel name = new JLabel(team.getTeamName().toUpperCase());
+        name.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        name.setForeground(Color.BLACK);
+        name.setAlignmentX(CENTER_ALIGNMENT);
+
+        JButton button = smallButton(buttonText + "  ▸");
+        button.addActionListener(e -> onClick.run());
+        button.setAlignmentX(CENTER_ALIGNMENT);
+
+        column.add(logo);
+        column.add(Box.createVerticalStrut(8));
+        column.add(caption);
+        column.add(name);
+        column.add(Box.createVerticalStrut(16));
+        column.add(button);
+        add(column);
+
+        addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { onClick.run(); }
+        });
+    }
+
+    @Override protected void paintComponent(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setColor(new Color(0, 0, 0, 30));                         // light shadow
+        g2.fillRoundRect(2, 3, getWidth() - 3, getHeight() - 3, 10, 10);
+        g2.setColor(FILL);
+        g2.fillRoundRect(0, 0, getWidth() - 3, getHeight() - 4, 10, 10);
+        g2.setColor(Theme.MAROON);
+        g2.setStroke(new BasicStroke(1.2f));
+        g2.drawRoundRect(0, 0, getWidth() - 4, getHeight() - 5, 10, 10);
+        g2.dispose();
+    }
+
+    /** Small maroon pill button ("View product", "Add To Cart"). */
+    public static JButton smallButton(String text) {
+        JButton b = new JButton(text) {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setColor(Theme.MAROON);
-                g2.fillOval(0, 0, 64, 64);
+                Color fill = !isEnabled() ? new Color(150, 140, 142)
+                        : getModel().isPressed() ? Theme.MAROON_DEEP
+                        : getModel().isRollover() ? Theme.MAROON_DARK : Theme.MAROON;
+                g2.setColor(fill);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
                 g2.setColor(Theme.INK);
-                g2.setFont(new Font("Segoe UI", Font.BOLD, 22));
+                g2.setFont(getFont());
                 FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(initials, (64 - fm.stringWidth(initials)) / 2, (64 - fm.getHeight()) / 2 + fm.getAscent());
+                g2.drawString(getText(), (getWidth() - fm.stringWidth(getText())) / 2,
+                        (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
                 g2.dispose();
             }
         };
-        badge.setPreferredSize(new Dimension(64, 64));
-        JPanel badgeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        badgeRow.setOpaque(false);
-        badgeRow.add(badge);
-
-        JLabel name = new JLabel(team.getTeamName());
-        name.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        name.setForeground(Color.BLACK);
-        JLabel game = new JLabel(team.getGameName() == null ? " " : team.getGameName());
-        game.setFont(Theme.BASE);
-        game.setForeground(Theme.TEXT_MUTED);
-        int n = summary.getProductCount();
-        JLabel count = new JLabel(n + (n == 1 ? " product" : " products"));
-        count.setFont(Theme.BOLD);
-        count.setForeground(Theme.MAROON);
-
-        JPanel info = new JPanel();
-        info.setOpaque(false);
-        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-        name.setAlignmentX(LEFT_ALIGNMENT);
-        game.setAlignmentX(LEFT_ALIGNMENT);
-        count.setAlignmentX(LEFT_ALIGNMENT);
-        info.add(name);
-        info.add(Box.createVerticalStrut(2));
-        info.add(game);
-        info.add(Box.createVerticalStrut(8));
-        info.add(count);
-
-        JButton button = new Theme.Btn(buttonText, Theme.MAROON, Theme.INK);
-        button.addActionListener(e -> onClick.run());
-        JPanel buttonRow = new JPanel(new BorderLayout());
-        buttonRow.setOpaque(false);
-        buttonRow.add(button, BorderLayout.CENTER);
-
-        add(badgeRow, BorderLayout.NORTH);
-        add(info, BorderLayout.CENTER);
-        add(buttonRow, BorderLayout.SOUTH);
-    }
-
-    // "Team Alpha" -> "TA", "Falcons" -> "FA"
-    static String initials(String name) {
-        if (name == null || name.trim().isEmpty()) return "?";
-        String[] words = name.trim().split("\\s+");
-        String s = words.length > 1 ? "" + words[0].charAt(0) + words[1].charAt(0)
-                : name.trim().substring(0, Math.min(2, name.trim().length()));
-        return s.toUpperCase();
+        b.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setRolloverEnabled(true);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        FontMetrics fm = b.getFontMetrics(b.getFont());
+        Dimension d = new Dimension(fm.stringWidth(text) + 30, 26);
+        b.setPreferredSize(d);
+        b.setMaximumSize(d);
+        return b;
     }
 }

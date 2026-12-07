@@ -63,7 +63,7 @@ public class TeamFormPanel extends JPanel {
         right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
         right.setBorder(new EmptyBorder(18, 22, 18, 22));
 
-        JTextField teamName = createTextField();
+        JTextField teamName = createTextField("Enter team name");
         JComboBox<GameChoice> gameCombo = createGameCombo();
         final String[] logoPath = {existing == null ? null : existing.logoPath};
         TeamLogoUploadPanel logoUpload = new TeamLogoUploadPanel();
@@ -133,7 +133,7 @@ public class TeamFormPanel extends JPanel {
 
         playerFields = new JTextField[5];
         for (int i = 0; i < playerFields.length; i++) {
-            playerFields[i] = createTextField();
+            playerFields[i] = createTextField("Enter player " + (i + 1));
             addPlayerField(right, "Enter Player Name " + (i + 1) + " *", playerFields[i]);
         }
     }
@@ -154,11 +154,23 @@ public class TeamFormPanel extends JPanel {
         } catch (SQLException ex) {
             onError.accept("Could not load games: " + ex.getMessage());
         }
+        combo.setSelectedIndex(-1);   // nothing chosen yet -> shows "Select a game"
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                                                                    int index, boolean isSelected, boolean hasFocus) {
+                super.getListCellRendererComponent(list, value, index, isSelected, hasFocus);
+                if (value == null && index == -1) {
+                    setText("Select a game");
+                    setForeground(new Color(0x88, 0x88, 0x88));
+                }
+                return this;
+            }
+        });
         return combo;
     }
 
-    private JTextField createTextField() {
-        JTextField field = new JTextField();
+    private JTextField createTextField(String placeholder) {
+        JTextField field = new HintTextField(placeholder);
         field.setFont(Theme.BASE);
         field.setBackground(new Color(0xCC, 0xCB, 0xC7));
         field.setBorder(new EmptyBorder(9, 12, 9, 12));
@@ -295,5 +307,24 @@ public class TeamFormPanel extends JPanel {
         item.add(input);
         parent.add(item);
         parent.add(Box.createVerticalStrut(17));
+    }
+
+    /** Text field that shows a grey hint (e.g. "Enter team name") while it is empty. */
+    private static class HintTextField extends JTextField {
+        private final String hint;
+        HintTextField(String hint) { this.hint = hint; }
+
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (getText().isEmpty()) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setFont(getFont());
+                g2.setColor(new Color(0x88, 0x88, 0x88));
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(hint, getInsets().left, (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
+                g2.dispose();
+            }
+        }
     }
 }

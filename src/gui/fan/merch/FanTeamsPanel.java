@@ -1,6 +1,7 @@
 package gui.fan.merch;
 
 import dsa.SinglyLinkedList;
+import gui.Theme;
 import gui.merch.*;
 import model.merch.*;
 
@@ -14,7 +15,7 @@ class FanTeamsPanel extends JPanel {
 
     private final FanMerchandisePanel controller;
     private final SearchBox searchBox = new SearchBox("Search team...", this::reload);
-    private final JPanel grid = new JPanel(new WrapGridLayout(250, 245, 18));
+    private final JPanel grid = new JPanel(new WrapGridLayout(200, 200, 22));
     private final JLabel emptyLabel = new JLabel("No team has merchandise yet.", SwingConstants.CENTER);
 
     FanTeamsPanel(FanMerchandisePanel controller) {
@@ -26,8 +27,8 @@ class FanTeamsPanel extends JPanel {
         page.add(buildNorth(), BorderLayout.NORTH);
 
         grid.setOpaque(false);
-        emptyLabel.setFont(gui.Theme.BASE);
-        emptyLabel.setForeground(gui.Theme.TEXT_MUTED);
+        emptyLabel.setFont(Theme.BASE);
+        emptyLabel.setForeground(Theme.TEXT_MUTED);
         emptyLabel.setBorder(new EmptyBorder(40, 0, 0, 0));
         JPanel center = new JPanel(new BorderLayout());
         center.setOpaque(false);
@@ -42,19 +43,34 @@ class FanTeamsPanel extends JPanel {
         JPanel north = new JPanel();
         north.setOpaque(false);
         north.setLayout(new BoxLayout(north, BoxLayout.Y_AXIS));
-        JPanel header = controller.createHeader("MERCHANDISE", null);
-        Banner banner = new Banner("Select a Team", "Choose your favourite team to see its official merchandise.");
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+
+        JPanel header = controller.createTopBar("MERCHANDISE", null);
+        Banner banner = new Banner("SUPPORT YOUR FAVORITE TEAM!", "OFFICIAL MERCHANDISE");
+
+        // "SELECT A TEAM" ............ [search] [cart]
+        JLabel select = new JLabel("SELECT A TEAM");
+        select.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        select.setForeground(Color.BLACK);
+        searchBox.setPreferredSize(new Dimension(200, 34));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        right.setOpaque(false);
+        right.add(searchBox);
+        right.add(controller.createCartIcon());
+        JPanel tools = new JPanel(new BorderLayout());
         tools.setOpaque(false);
-        tools.add(searchBox);
+        tools.add(select, BorderLayout.WEST);
+        tools.add(right, BorderLayout.EAST);
+        tools.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+
         header.setAlignmentX(LEFT_ALIGNMENT);
         banner.setAlignmentX(LEFT_ALIGNMENT);
         tools.setAlignmentX(LEFT_ALIGNMENT);
         north.add(header);
-        north.add(Box.createVerticalStrut(16));
+        north.add(Box.createVerticalStrut(22));
         north.add(banner);
-        north.add(Box.createVerticalStrut(12));
+        north.add(Box.createVerticalStrut(22));
         north.add(tools);
+        north.add(Box.createVerticalStrut(6));
         return north;
     }
 
@@ -64,7 +80,7 @@ class FanTeamsPanel extends JPanel {
             SinglyLinkedList teams = controller.getMerchandiseService().getTeamsWithMerchandise(searchBox.getText());
             for (int i = 0; i < teams.size(); i++) {
                 TeamSummary summary = (TeamSummary) teams.get(i);
-                grid.add(new TeamCard(summary, "View merchandise", () -> controller.showProducts(summary.getTeam())));
+                grid.add(new TeamCard(summary, "View product", () -> controller.showProducts(summary.getTeam())));
             }
             emptyLabel.setVisible(teams.isEmpty());
         } catch (SQLException ex) {
