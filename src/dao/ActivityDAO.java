@@ -64,4 +64,32 @@ public class ActivityDAO {
         }
         return lines;
     }
+
+    /**
+     * One fan's own activity of the given types, newest first. Each row is
+     * {date text, type, details, ISO timestamp} where details drops the "username: " prefix.
+     */
+    public SinglyLinkedList forUser(int userId, String... types) throws SQLException {
+        StringBuilder in = new StringBuilder();
+        for (int i = 0; i < types.length; i++) in.append(i == 0 ? "?" : ", ?");
+        String sql = "SELECT message, username, activity_type, DATE_FORMAT(created_at, '%b %e, %Y \u2022 %l:%i %p') AS t, created_at " +
+                "FROM activity_log WHERE userID = ? AND activity_type IN (" + in + ") ORDER BY logID DESC LIMIT 500";
+        SinglyLinkedList rows = new SinglyLinkedList();
+        Connection conn = DatabaseConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            for (int i = 0; i < types.length; i++) ps.setString(i + 2, types[i]);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String msg = rs.getString("message");
+                    String prefix = rs.getString("username") + ": ";
+                    if (msg != null && msg.startsWith(prefix)) msg = msg.substring(prefix.length());
+                    java.sql.Timestamp at = rs.getTimestamp("created_at");
+                    rows.add(new String[]{rs.getString("t"), rs.getString("activity_type"), msg,
+                            at == null ? "" : at.toLocalDateTime().toString()});
+                }
+            }
+        }
+        return rows;
+    }
 }

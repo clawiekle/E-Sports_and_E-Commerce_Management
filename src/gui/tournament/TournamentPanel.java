@@ -163,7 +163,11 @@ public class TournamentPanel extends JPanel {
                 "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (ok != JOptionPane.YES_OPTION) return;
         try {
-            service.delete(t);   // <-- use the actual delete method name/signature in your TournamentService
+            String error = service.delete(t);
+            if (error != null) {
+                gui.CenterNotice.show(this, error);   // was silently ignored before
+                return;
+            }
             reloadTable();
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this, "Could not delete tournament: " + ex.getMessage(),

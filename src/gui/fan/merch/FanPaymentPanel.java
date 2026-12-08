@@ -19,6 +19,7 @@ class FanPaymentPanel extends JPanel {
     private final FanMerchandisePanel controller;
     private final ShippingInfo shipping;
     private final Cart cart;
+    private boolean methodChosen;          // the fan must click a payment method before placing the order
 
     FanPaymentPanel(FanMerchandisePanel controller, ShippingInfo shipping) {
         this.controller = controller;
@@ -57,10 +58,30 @@ class FanPaymentPanel extends JPanel {
         card.add(sectionTitle("Payment Method"));
         card.add(Box.createVerticalStrut(10));
 
-        // the only method for now, so it is shown ticked and cannot be changed
-        JPanel option = new JPanel(new BorderLayout(12, 0));
-        option.setOpaque(true);
-        option.setBackground(Theme.FIELD_FILL);
+        // clickable option: starts unselected, a click selects it (maroon outline + filled dot)
+        JPanel option = new JPanel(new BorderLayout(12, 0)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(Theme.FIELD_FILL);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                if (methodChosen) {
+                    g2.setColor(Theme.MAROON);
+                    g2.setStroke(new BasicStroke(2f));
+                    g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 10, 10);
+                }
+                g2.dispose();
+            }
+        };
+        option.setOpaque(false);
+        option.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        option.setToolTipText("Click to choose Cash on Delivery");
+        option.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                methodChosen = !methodChosen;
+                option.repaint();
+            }
+        });
         option.setBorder(new EmptyBorder(12, 14, 12, 14));
         option.setAlignmentX(LEFT_ALIGNMENT);
         option.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
@@ -69,10 +90,10 @@ class FanPaymentPanel extends JPanel {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(0xB9, 0xB5, 0xAE));
-                g2.fillOval(0, 0, 18, 18);
-                g2.setColor(new Color(0x7A, 0x76, 0x70));
-                g2.fillOval(5, 5, 8, 8);
+                g2.setColor(methodChosen ? Theme.MAROON : new Color(0xB9, 0xB5, 0xAE));
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawOval(1, 1, 16, 16);
+                if (methodChosen) g2.fillOval(5, 5, 8, 8);
                 g2.dispose();
             }
         };
@@ -97,7 +118,7 @@ class FanPaymentPanel extends JPanel {
         card.add(option);
         card.add(Box.createVerticalStrut(6));
 
-        JLabel only = new JLabel("Only Cash on Delivery is available for now.");
+        JLabel only = new JLabel("Click a payment method to select it. Only Cash on Delivery is available for now.");
         only.setFont(Theme.CAPTION);
         only.setForeground(Theme.TEXT_MUTED);
         only.setAlignmentX(LEFT_ALIGNMENT);
@@ -139,6 +160,10 @@ class FanPaymentPanel extends JPanel {
     // ------------------------------------------------------------ action
 
     private void placeOrder() {
+        if (!methodChosen) {
+            gui.CenterNotice.show(this, "Please select a payment method first.");
+            return;
+        }
         try {
             OrderResult result = controller.getOrderService().placeOrder(controller.getFan(),
                     shipping.fullName, shipping.phone, shipping.address,

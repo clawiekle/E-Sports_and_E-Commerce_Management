@@ -160,12 +160,21 @@ public class TournamentDAO {
         }
     }
 
-    /** Deletes the tournament together with its team registrations (one transaction). */
+    /** Deletes the tournament with its games, matches and team registrations (one transaction). */
     public void delete(int id) throws SQLException {
         Connection conn = DatabaseConnection.getConnection();
         boolean previous = conn.getAutoCommit();
         conn.setAutoCommit(false);
         try {
+            // child rows first, otherwise the foreign keys block the delete
+            for (String table : new String[]{"match_game_table", "match_table"}) {
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM " + table + " WHERE tournamentID = ?")) {
+                    ps.setInt(1, id);
+                    ps.executeUpdate();
+                } catch (SQLException missingTable) {
+                    if (!"42S02".equals(missingTable.getSQLState())) throw missingTable;   // table not created yet
+                }
+            }
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM tournament_teams_table WHERE tournamentID = ?")) {
                 ps.setInt(1, id);
                 ps.executeUpdate();

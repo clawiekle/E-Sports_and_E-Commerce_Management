@@ -97,4 +97,33 @@ public class OrderDAO {
             conn.setAutoCommit(oldAutoCommit);
         }
     }
+
+    /**
+     * Every product a fan has ordered, newest order first. Each row:
+     * {orderID (Integer), created_at (LocalDateTime), team name, product name,
+     *  quantity (Integer), line total (BigDecimal), image path}.
+     */
+    public java.util.List<Object[]> itemsForUser(int userId) throws SQLException {
+        String sql = "SELECT o.orderID, o.created_at, oi.merch_name, oi.quantity, oi.unit_price, " +
+                "t.team_name, m.image_path " +
+                "FROM orders_table o JOIN order_items_table oi ON oi.orderID = o.orderID " +
+                "LEFT JOIN merchandise_table m ON m.merchID = oi.merchID " +
+                "LEFT JOIN team_table t ON t.teamID = m.teamID " +
+                "WHERE o.userID = ? ORDER BY o.created_at DESC, o.orderID DESC, oi.orderItemID";
+        java.util.List<Object[]> rows = new java.util.ArrayList<>();
+        Connection conn = DatabaseConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int qty = rs.getInt("quantity");
+                    BigDecimal price = rs.getBigDecimal("unit_price");
+                    rows.add(new Object[]{rs.getInt("orderID"), rs.getTimestamp("created_at").toLocalDateTime(),
+                            rs.getString("team_name"), rs.getString("merch_name"), qty,
+                            price.multiply(BigDecimal.valueOf(qty)), rs.getString("image_path")});
+                }
+            }
+        }
+        return rows;
+    }
 }

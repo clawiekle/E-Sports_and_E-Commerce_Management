@@ -183,8 +183,9 @@ public class FanMerchandisePanel extends JPanel {
         return scroll;
     }
 
+    /** Centered warning box (same as the admin portal), closes after 3 s or on click. */
     void warn(String message) {
-        JOptionPane.showMessageDialog(this, message, "Merchandise", JOptionPane.WARNING_MESSAGE);
+        gui.CenterNotice.show(this, message);
     }
 
     void dbError(String what, Exception ex) {

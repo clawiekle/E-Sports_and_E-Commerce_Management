@@ -707,23 +707,16 @@ public class ReportDashboardPanel extends JPanel {
         lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
         lblTitle.setForeground(Theme.MAROON);
 
-        // description wraps to whatever width the card really has, so no line is ever cut off
+        // fixed-width HTML label: it always wraps and always paints (JTextPane was hidden by the look and feel)
         String plain = descHtml.replaceAll("<[^>]*>", "").trim();
-        JTextPane lblDesc = new JTextPane();
-        lblDesc.setText(plain);
-        lblDesc.setEditable(false);
-        lblDesc.setFocusable(false);
-        lblDesc.setOpaque(false);
-        lblDesc.setBorder(null);
+        JLabel lblDesc = new JLabel("<html><div style='text-align:center;width:200px;'>" + plain + "</div></html>",
+                SwingConstants.CENTER);
         lblDesc.setFont(Theme.BASE.deriveFont(14f));
         lblDesc.setForeground(Theme.TEXT_MUTED);
-        javax.swing.text.SimpleAttributeSet center = new javax.swing.text.SimpleAttributeSet();
-        javax.swing.text.StyleConstants.setAlignment(center, javax.swing.text.StyleConstants.ALIGN_CENTER);
-        javax.swing.text.StyleConstants.setLineSpacing(center, 0.25f);
-        lblDesc.getStyledDocument().setParagraphAttributes(0, plain.length(), center, false);
-        JPanel descWrap = new JPanel(new BorderLayout());
+        lblDesc.setVerticalAlignment(SwingConstants.TOP);
+        JPanel descWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         descWrap.setOpaque(false);
-        descWrap.add(lblDesc, BorderLayout.NORTH);   // top-aligned, full card width
+        descWrap.add(lblDesc);
 
         JButton btn = new Theme.Btn("View All", Theme.MAROON, Theme.INK);
         btn.setPreferredSize(new Dimension(0, 40));
@@ -762,12 +755,9 @@ public class ReportDashboardPanel extends JPanel {
     }
 
     private JPanel createWhiteStatCard(String label, JLabel valueLabel) {
-        RoundedPanel card = new RoundedPanel(12, Color.WHITE);
+        RoundedPanel card = new RoundedPanel(12, Color.WHITE).outlined(MAROON_BG);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(MAROON_BG, 1),
-                new EmptyBorder(14, 18, 14, 18)
-        ));
+        card.setBorder(new EmptyBorder(14, 18, 14, 18));
         JLabel lbl = new JLabel(label);
         lbl.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         lbl.setForeground(TEXT_MUTED);
@@ -834,15 +824,30 @@ public class ReportDashboardPanel extends JPanel {
             table.getColumnModel().getColumn(i).setCellRenderer(center);
         }
 
+        // table blends into its rounded card: same fill, thin divider lines, no hard white box
+        table.setBackground(viewportBg);
+        table.setFillsViewportHeight(true);
+        table.setShowHorizontalLines(true);
+        table.setIntercellSpacing(new Dimension(0, 1));
+        center.setOpaque(false);
+        table.getTableHeader().setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, BORDER_LIGHT));
+        table.getTableHeader().setOpaque(true);
+
         JScrollPane scroll = new JScrollPane(table);
         scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setViewportBorder(null);
+        scroll.setOpaque(false);
         scroll.getViewport().setBackground(viewportBg);
+        JPanel corner = new JPanel();
+        corner.setBackground(CARD_DARK_GRAY);
+        scroll.setCorner(JScrollPane.UPPER_RIGHT_CORNER, corner);
         return scroll;
     }
 
     private static class RoundedPanel extends JPanel {
         private final int radius;
         private final Color bgColor;
+        private Color outline;   // optional rounded outline that follows the card's shape
 
         public RoundedPanel(int radius, Color bgColor) {
             this.radius = radius;
@@ -850,14 +855,26 @@ public class ReportDashboardPanel extends JPanel {
             setOpaque(false);
         }
 
+        RoundedPanel outlined(Color c) { this.outline = c; return this; }
+
+        @Override protected void paintBorder(Graphics g) {
+            super.paintBorder(g);
+            if (outline == null) return;
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(outline);
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, radius, radius);
+            g2.dispose();
+        }
+
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(bgColor);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, radius, radius);
             g2.dispose();
-            super.paintComponent(g);
         }
     }
 }

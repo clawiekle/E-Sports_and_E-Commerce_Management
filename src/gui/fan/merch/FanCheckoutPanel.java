@@ -85,9 +85,25 @@ class FanCheckoutPanel extends JPanel {
         addField(card, "Full Name", nameField);
         addField(card, "Phone Number", phoneField);
         addField(card, "Address", addressField);
-        addField(card, "City/Municipality", cityBox);
+        // province first: the city list depends on it
         addField(card, "Province", provinceBox);
+        addField(card, "City/Municipality", cityBox);
+        noHover(provinceBox);
+        noHover(cityBox);
         return card;
+    }
+
+    /**
+     * Turns off the hover highlight in the dropdown list: only a click selects an item, so the
+     * maroon highlight stays on the chosen province/city instead of following the mouse.
+     */
+    private static void noHover(JComboBox<String> box) {
+        Object child = box.getUI().getAccessibleChild(box, 0);
+        if (!(child instanceof javax.swing.plaf.basic.ComboPopup)) return;
+        JList<?> list = ((javax.swing.plaf.basic.ComboPopup) child).getList();
+        for (java.awt.event.MouseMotionListener l : list.getMouseMotionListeners()) list.removeMouseMotionListener(l);
+        box.setCursor(Cursor.getDefaultCursor());
+        list.setCursor(Cursor.getDefaultCursor());
     }
 
     private void addField(JPanel card, String label, JComponent field) {

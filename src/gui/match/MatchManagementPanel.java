@@ -294,7 +294,7 @@ public class MatchManagementPanel extends JPanel {
     }
 
     private JPanel buildDetails(MatchEntry m) {
-        JPanel card = page("MATCH DETAILS");
+        JPanel card = page("MATCH DETAILS", this::showList);
         Tournament t = m.getTournament();
         JPanel north = (JPanel) ((BorderLayout) card.getLayout()).getLayoutComponent(BorderLayout.NORTH);
         north.add(tournamentHeader(t, false), BorderLayout.SOUTH);
@@ -328,9 +328,6 @@ public class MatchManagementPanel extends JPanel {
             schedule.addActionListener(e -> showList());
             buttons.add(schedule, BorderLayout.WEST);
         }
-        JButton back = new Theme.Btn("Back", Theme.CARD_GRAY, Theme.TEXT_DARK);
-        back.addActionListener(e -> showList());
-        buttons.add(back, BorderLayout.EAST);
         card.add(buttons, BorderLayout.SOUTH);
         return card;
     }
@@ -464,9 +461,34 @@ public class MatchManagementPanel extends JPanel {
         return card;
     }
 
+    /**
+     * Matches are played in schedule order: the earliest unfinished match (with both teams set)
+     * in the same tournament must be completed first. Returns that match, or null if m may be scored.
+     */
+    private MatchEntry earlierUnfinished(MatchEntry m) throws SQLException {
+        SinglyLinkedList list = service.getMatches(m.getTournament());
+        for (int i = 0; i < list.size(); i++) {
+            MatchEntry other = (MatchEntry) list.get(i);
+            if (other.getNumber() == m.getNumber()) continue;
+            boolean earlier = (other.getSchedule() != null && m.getSchedule() != null)
+                    ? other.getSchedule().isBefore(m.getSchedule())
+                    : other.getNumber() < m.getNumber();
+            if (earlier && other.hasTeams() && !other.getNode().isPlayed()) return other;
+        }
+        return null;
+    }
+
     /** The "who won this game?" dialog over a dimmed window. */
     private void updateScore(MatchEntry m) {
         try {
+            MatchEntry first = earlierUnfinished(m);
+            if (first != null) {
+                String when = first.getSchedule() == null ? "" : " (scheduled " + first.getSchedule()
+                        .format(DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US)) + ")";
+                gui.CenterNotice.show(this, "Complete " + first.getMatchCode() + " " + first.getTeam1Name()
+                        + " vs " + first.getTeam2Name() + when + " before updating this match.");
+                return;
+            }
             int gameNo = service.getGameWinners(m).size() + 1;
             Team winner = UpdateScoreDialog.ask(this, m, gameNo);
             if (winner == null) return;
@@ -632,7 +654,10 @@ public class MatchManagementPanel extends JPanel {
     }
 
     /** Same page frame as the other management screens: 25px padding, title left, admin badge right. */
-    private JPanel page(String titleText) {
+    private JPanel page(String titleText) { return page(titleText, null); }
+
+    /** Page with a title row; when onBack is given a grey "<" button sits at the upper left, like the other managements. */
+    private JPanel page(String titleText, Runnable onBack) {
         JPanel card = new JPanel(new BorderLayout(0, 16));
         card.setOpaque(false);
         card.setBorder(new EmptyBorder(25, 25, 25, 25));
@@ -640,9 +665,18 @@ public class MatchManagementPanel extends JPanel {
         JLabel title = new JLabel(titleText);
         title.setFont(Theme.TITLE);
         title.setForeground(Color.BLACK);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        left.setOpaque(false);
+        if (onBack != null) {
+            ArrowButton back = new ArrowButton();
+            back.setToolTipText("Back");
+            back.addActionListener(e -> onBack.run());
+            left.add(back);
+        }
+        left.add(title);
         JPanel titleRow = new JPanel(new BorderLayout());
         titleRow.setOpaque(false);
-        titleRow.add(title, BorderLayout.WEST);
+        titleRow.add(left, BorderLayout.WEST);
         titleRow.add(new ProfileBadge("Admin"), BorderLayout.EAST);
 
         JPanel north = new JPanel(new BorderLayout(0, 18));
@@ -768,6 +802,30 @@ public class MatchManagementPanel extends JPanel {
                 case STATUS_COL: return m.getStatus();
                 default: return "View";
             }
+        }
+    }
+
+    /** Grey rounded back button with a "<" arrow (same as Tournament / Team Management). */
+    private static class ArrowButton extends JButton {
+        ArrowButton() {
+            setPreferredSize(new Dimension(40, 36));
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(getModel().isRollover() ? new Color(0xC4, 0xC3, 0xBE) : Theme.CARD_GRAY);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+            g2.setColor(new Color(0x55, 0x55, 0x55));
+            g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            int cx = getWidth() / 2, cy = getHeight() / 2;
+            g2.drawLine(cx + 3, cy - 7, cx - 3, cy);
+            g2.drawLine(cx - 3, cy, cx + 3, cy + 7);
+            g2.dispose();
         }
     }
 }

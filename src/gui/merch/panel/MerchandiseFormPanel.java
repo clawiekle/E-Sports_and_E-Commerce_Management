@@ -117,8 +117,12 @@ public class MerchandiseFormPanel extends JPanel {
             c.gridx = 0;
             c.gridy = i;
             c.weighty = 0;
+            // Stock shares its row with the taller Description box: keep it at the normal field height,
+            // like Price, instead of stretching it to fill the row
+            c.fill = i == 4 ? GridBagConstraints.HORIZONTAL : GridBagConstraints.BOTH;
             card.add(row(labels[i], fields[i], 40), c);
         }
+        c.fill = GridBagConstraints.BOTH;
 
         // product image: spans the first four rows
         upload.setPromptTitle("Upload Product Image");
@@ -150,7 +154,7 @@ public class MerchandiseFormPanel extends JPanel {
         c.gridy = 4;
         c.gridheight = 1;
         c.weighty = 0;
-        card.add(row("Description", sp, 70), c);
+        card.add(row("Description", sp, 96), c);   // only the description box is taller
     }
 
     /** Label above a field of the given height. */

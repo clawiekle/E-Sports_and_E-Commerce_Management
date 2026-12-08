@@ -71,7 +71,9 @@ public class TournamentService {
         syncStatuses();
         Tournament current = tournamentDAO.getById(t.getTournamentID());
         if (current == null) return null; // already gone
-        if (current.hasBegun()) return "This tournament has already begun and can no longer be deleted.";
+        if (current.getStatus() == Tournament.Status.ONGOING) {
+            return "This tournament is ongoing and cannot be deleted until it is completed.";
+        }
         tournamentDAO.delete(t.getTournamentID());
         activityDAO.log("Tournament \"" + t.getTournamentName() + "\" was deleted");
         return null;

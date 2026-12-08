@@ -31,6 +31,7 @@ public class FanDashboardFrame extends JFrame {
     private final FanDashboardPanel dashboardPanel;
     private final FanMerchandisePanel merchandisePanel;
     private final FanTournamentPanel tournamentPanel;
+    private final FanActivityPanel activityPanel;
     private final List<String> navKeys = new ArrayList<>();
     private final List<NavButton> navButtons = new ArrayList<>();
     private final Runnable onLogout;
@@ -43,6 +44,10 @@ public class FanDashboardFrame extends JFrame {
         this.dashboardPanel = new FanDashboardPanel(fan);
         this.merchandisePanel = new FanMerchandisePanel(fan);
         this.tournamentPanel = new FanTournamentPanel(fan);
+        this.activityPanel = new FanActivityPanel(fan, merchandisePanel, () -> {
+            showSection(MERCH);
+            merchandisePanel.showCart();
+        });
         this.tournamentPanel.setOnSupportTeam(team -> {
             showSection(MERCH);
             merchandisePanel.showProducts(team);
@@ -62,7 +67,7 @@ public class FanDashboardFrame extends JFrame {
         content.add(dashboardPanel, DASHBOARD);
         content.add(tournamentPanel, TOURNAMENTS);
         content.add(merchandisePanel, MERCH);
-        content.add(new PlaceholderPanel("MY ACTIVITY"), ACTIVITY);
+        content.add(activityPanel, ACTIVITY);
 
         add(buildSidebar(), BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
@@ -143,6 +148,7 @@ public class FanDashboardFrame extends JFrame {
         if (DASHBOARD.equals(key)) dashboardPanel.refresh();
         if (TOURNAMENTS.equals(key)) tournamentPanel.refresh();
         if (MERCH.equals(key)) merchandisePanel.refresh(); // reload from the database each time it opens
+        if (ACTIVITY.equals(key)) activityPanel.refresh();
     }
 
     /** Darkens the dashboard and shows the "+N Tokens" popup; the X reveals the dashboard again. */

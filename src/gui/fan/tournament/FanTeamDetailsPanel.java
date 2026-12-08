@@ -361,9 +361,26 @@ public class FanTeamDetailsPanel extends JPanel {
             card.setBorder(new EmptyBorder(6, 16, 14, 10));
             card.setPreferredSize(new Dimension(330, 210));
 
-            JButton x = new JButton("\u2715");
-            x.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-            x.setForeground(Theme.INK);
+            // the X is painted, so it shows on every PC (the "\u2715" glyph is missing from many fonts)
+            JButton x = new JButton() {
+                @Override protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    if (getModel().isRollover()) {
+                        g2.setColor(new Color(255, 255, 255, 40));
+                        g2.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+                    }
+                    g2.setColor(Color.WHITE);
+                    g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    int c = getWidth() / 2, r = 6;
+                    g2.drawLine(c - r, c - r, c + r, c + r);
+                    g2.drawLine(c - r, c + r, c + r, c - r);
+                    g2.dispose();
+                }
+            };
+            x.setPreferredSize(new Dimension(30, 30));
+            x.setToolTipText("Close");
+            x.setRolloverEnabled(true);
             x.setContentAreaFilled(false);
             x.setBorderPainted(false);
             x.setFocusPainted(false);
@@ -376,19 +393,22 @@ public class FanTeamDetailsPanel extends JPanel {
             JPanel body = new JPanel();
             body.setOpaque(false);
             body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-            body.add(centered("Team Supported!", new Font("Segoe UI", Font.BOLD, 20), Theme.INK));
+            body.add(centered("Team Supported!", new Font("Arial", Font.BOLD, 20), Theme.INK));
             body.add(Box.createVerticalStrut(6));
-            body.add(centered("You are now supporting", new Font(Font.MONOSPACED, Font.PLAIN, 12), Theme.INK));
-            body.add(centered(teamName, new Font("Segoe UI", Font.BOLD, 22), GOLD));
+            body.add(centered("You are now supporting", new Font("Arial", Font.PLAIN, 13), Theme.INK));
+            body.add(centered(teamName, new Font("Arial", Font.BOLD, 22), GOLD));
             body.add(Box.createVerticalStrut(8));
             JSeparator line = new JSeparator();
             line.setForeground(new Color(255, 255, 255, 60));
             line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
             body.add(line);
             body.add(Box.createVerticalStrut(8));
-            body.add(centered("\u26C1  -" + cost + " tokens", new Font("Segoe UI", Font.PLAIN, 16), Theme.INK));
+            JLabel cost2 = centered("-" + cost + " tokens", new Font("Arial", Font.PLAIN, 16), Theme.INK);
+            cost2.setIcon(new CoinIcon());
+            cost2.setIconTextGap(8);
+            body.add(cost2);
             body.add(Box.createVerticalStrut(8));
-            body.add(centered("\u24D8  You can support each team once.", new Font(Font.MONOSPACED, Font.PLAIN, 9),
+            body.add(centered("You can support each team once.", new Font("Arial", Font.PLAIN, 11),
                     new Color(0xE0, 0xC8, 0xC8)));
 
             card.add(top, BorderLayout.NORTH);
@@ -402,6 +422,24 @@ public class FanTeamDetailsPanel extends JPanel {
             l.setForeground(color);
             l.setAlignmentX(Component.CENTER_ALIGNMENT);
             return l;
+        }
+    }
+
+    /** Small gold token stack, drawn so no special font glyph is needed. */
+    private static final class CoinIcon implements Icon {
+        @Override public int getIconWidth() { return 18; }
+        @Override public int getIconHeight() { return 18; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(GOLD);
+            g2.setStroke(new BasicStroke(1.6f));
+            g2.drawOval(x + 2, y + 1, 14, 6);
+            g2.drawArc(x + 2, y + 6, 14, 6, 180, 180);
+            g2.drawArc(x + 2, y + 11, 14, 6, 180, 180);
+            g2.drawLine(x + 2, y + 4, x + 2, y + 14);
+            g2.drawLine(x + 16, y + 4, x + 16, y + 14);
+            g2.dispose();
         }
     }
 }
