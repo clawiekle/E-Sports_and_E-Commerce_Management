@@ -5,6 +5,7 @@ import gui.Theme;
 import gui.merch.ProfileBadge;
 import gui.merch.SearchBox;
 import model.Fan;
+import model.Team;
 import model.Tournament;
 import service.TournamentService;
 
@@ -19,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Fan "Tournament" section.
@@ -29,6 +31,7 @@ public class FanTournamentPanel extends JPanel {
 
     private static final String LIST = "LIST";
     private static final String VIEW = "VIEW";
+    private static final String TEAM = "TEAM";
     private static final Tournament.Status[] FILTERS = {
             Tournament.Status.ONGOING, Tournament.Status.UPCOMING, Tournament.Status.COMPLETED};
 
@@ -44,6 +47,8 @@ public class FanTournamentPanel extends JPanel {
     private SearchBox searchBox;
     private Tournament.Status filter = Tournament.Status.ONGOING;
     private Component viewCard;
+    private Component teamCard;
+    private Consumer<Team> onSupportTeam = t -> { };
 
     public FanTournamentPanel(Fan fan) {
         this.fan = fan;
@@ -165,11 +170,17 @@ public class FanTournamentPanel extends JPanel {
 
     // ------------------------------------------------------------- navigation
 
+    /** Called when the fan presses "Support Team" on a team's details screen. */
+    public void setOnSupportTeam(Consumer<Team> onSupportTeam) {
+        this.onSupportTeam = onSupportTeam;
+    }
+
     public void open(Tournament t) {
         openTournament(t);
     }
 
     private void showList() {
+        removeTeamCard();
         if (viewCard != null) {
             stack.remove(viewCard);
             viewCard = null;
@@ -179,10 +190,32 @@ public class FanTournamentPanel extends JPanel {
     }
 
     private void openTournament(Tournament t) {
+        removeTeamCard();
         if (viewCard != null) stack.remove(viewCard);
-        viewCard = new FanTournamentViewPanel(fan, t, this::showList);
+        viewCard = new FanTournamentViewPanel(fan, t, this::showList, this::openTeam);
         stack.add(viewCard, VIEW);
         cards.show(stack, VIEW);
+    }
+
+    /** Team details; the back arrow returns to the tournament the team was opened from. */
+    private void openTeam(Team team) {
+        removeTeamCard();
+        teamCard = new FanTeamDetailsPanel(fan, team, this::closeTeam, onSupportTeam);
+        stack.add(teamCard, TEAM);
+        cards.show(stack, TEAM);
+    }
+
+    private void closeTeam() {
+        removeTeamCard();
+        if (viewCard != null) cards.show(stack, VIEW);
+        else showList();
+    }
+
+    private void removeTeamCard() {
+        if (teamCard != null) {
+            stack.remove(teamCard);
+            teamCard = null;
+        }
     }
 
     // ------------------------------------------------------------------ table

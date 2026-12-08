@@ -148,6 +148,18 @@ public class TournamentDAO {
         }
     }
 
+    /** Manual start: moves an UPCOMING tournament's start to the given time and marks it ONGOING. */
+    public void startNow(int id, LocalDateTime now) throws SQLException {
+        Connection conn = DatabaseConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "UPDATE tournament_table SET start_datetime = ?, status = 'ONGOING' " +
+                        "WHERE tournamentID = ? AND status = 'UPCOMING'")) {
+            ps.setTimestamp(1, Timestamp.valueOf(now));
+            ps.setInt(2, id);
+            ps.executeUpdate();
+        }
+    }
+
     /** Deletes the tournament together with its team registrations (one transaction). */
     public void delete(int id) throws SQLException {
         Connection conn = DatabaseConnection.getConnection();

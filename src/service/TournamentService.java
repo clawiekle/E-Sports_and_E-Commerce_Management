@@ -77,6 +77,18 @@ public class TournamentService {
         return null;
     }
 
+    /** Starts an upcoming tournament immediately instead of waiting for its schedule. */
+    public String startNow(Tournament t) throws SQLException {
+        syncStatuses();
+        Tournament current = tournamentDAO.getById(t.getTournamentID());
+        if (current == null) return "This tournament no longer exists.";
+        if (current.getStatus() != Tournament.Status.UPCOMING) return "Only an upcoming tournament can be started.";
+        if (current.getRegisteredTeams() < 2) return "Add at least 2 teams before starting the tournament.";
+        tournamentDAO.startNow(current.getTournamentID(), LocalDateTime.now().withNano(0));
+        activityDAO.log("Tournament \"" + current.getTournamentName() + "\" was started");
+        return null;
+    }
+
     private String validate(Tournament t) throws SQLException {
         String name = t.getTournamentName();
         if (name.isEmpty()) return "Tournament name is required.";

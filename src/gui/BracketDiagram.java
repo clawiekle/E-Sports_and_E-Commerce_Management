@@ -2,62 +2,55 @@ package gui;
 
 import dsa.BracketTree;
 import dsa.MatchNode;
+import model.Team;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Draws the bracket tree like the mockup: entrants on the left, the final on the right,
- * then a trophy and the champion box (blue) once the final has been played.
+ * Draws the bracket tree like the mockup: one card per match (two teams with their scores),
+ * a heading above every round, and the WINNER box to the right of the final.
  */
 public class BracketDiagram extends JPanel {
 
-    private static final int BOX_W = 150;
-    private static final int BOX_H = 30;
-    private static final int COL_GAP = 60;
-    private static final int ROW_GAP = 46;
-    private static final int MARGIN = 30;
+    private static final int CARD_W = 190;
+    private static final int CARD_H = 76;
+    private static final int SLOT_H = 108;     // vertical space of one first-round match
+    private static final int COL_GAP = 72;
+    private static final int WINNER_W = 160;
+    private static final int WINNER_H = 60;
+    private static final int LEFT = 24;
+    private static final int TOP = 44;        // room for the round headings
 
-    private static final Color BOX = Theme.MAROON;
-    private static final Color BOX_TBD = new Color(0x9A, 0x7B, 0x83);
-    private static final Color CHAMPION = new Color(0xA3, 0x23, 0x45);
+    private static final Color CARD_FILL = new Color(0xDA, 0xDA, 0xDA);
+
+    private static final Font NAME_FONT = new Font("Segoe UI", Font.BOLD, 13);
+    private static final Font HEADING_FONT = new Font("Segoe UI", Font.BOLD, 13);
+    private static final Font WINNER_FONT = new Font("Segoe UI", Font.BOLD, 16);
 
     private final BracketTree tree;
-    private final List<MatchNode> nodes = new ArrayList<>();
-    private final List<Point> points = new ArrayList<>();
-    private int nextLeaf = 0;
 
     public BracketDiagram(BracketTree tree) {
         this.tree = tree;
         setBackground(Theme.CREAM);
-        layout(tree.getRoot());
-        int width = MARGIN * 2 + (tree.getRounds() + 1) * (BOX_W + COL_GAP) + 80 + BOX_W;
-        int height = MARGIN * 2 + tree.getLeafCount() * ROW_GAP;
+        int firstRoundMatches = tree.getLeafCount() / 2;
+        int width = LEFT * 2 + tree.getRounds() * (CARD_W + COL_GAP) + WINNER_W;
+        int height = TOP + firstRoundMatches * SLOT_H + 16;
         setPreferredSize(new Dimension(width, height));
     }
 
-    /** Leaves get consecutive rows; every parent sits centred between its two children. */
-    private int layout(MatchNode node) {
-        int x = MARGIN + node.getRound() * (BOX_W + COL_GAP);
-        int y;
-        if (node.isLeaf()) {
-            y = MARGIN + nextLeaf * ROW_GAP;
-            nextLeaf++;
-        } else {
-            y = (layout(node.getLeft()) + layout(node.getRight())) / 2;
-        }
-        nodes.add(node);
-        points.add(new Point(x, y));
-        return y;
-    }
-
-    private Point posOf(MatchNode node) {
-        for (int i = 0; i < nodes.size(); i++) {
-            if (nodes.get(i) == node) return points.get(i);
-        }
-        return null;
+    /** The bracket inside a scroll pane, centred both ways when it is smaller than the view. */
+    public static JScrollPane inScroll(BracketTree tree) {
+        JPanel holder = new JPanel(new GridBagLayout());
+        holder.setBackground(Theme.CREAM);
+        holder.setBorder(BorderFactory.createEmptyBorder(16, 8, 16, 8));
+        holder.add(new BracketDiagram(tree));
+        JScrollPane scroll = new JScrollPane(holder);
+        scroll.setBorder(null);
+        scroll.getViewport().setBackground(Theme.CREAM);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.getHorizontalScrollBar().setUnitIncrement(16);
+        return scroll;
     }
 
     @Override protected void paintComponent(Graphics g) {
@@ -66,73 +59,111 @@ public class BracketDiagram extends JPanel {
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
-        // connector lines
-        g2.setColor(new Color(0x55, 0x55, 0x55));
-        g2.setStroke(new BasicStroke(1.5f));
-        for (int i = 0; i < nodes.size(); i++) {
-            MatchNode parent = nodes.get(i).getParent();
-            if (parent == null) continue;
-            Point from = points.get(i);
-            Point to = posOf(parent);
-            int x1 = from.x + BOX_W;
-            int mid = x1 + COL_GAP / 2;
-            g2.drawLine(x1, from.y + BOX_H / 2, mid, from.y + BOX_H / 2);
-            g2.drawLine(mid, from.y + BOX_H / 2, mid, to.y + BOX_H / 2);
-            g2.drawLine(mid, to.y + BOX_H / 2, to.x, to.y + BOX_H / 2);
+        g2.setFont(HEADING_FONT);
+        g2.setColor(Theme.TEXT_MUTED);
+        for (int round = 1; round <= tree.getRounds(); round++) {
+            drawCentered(g2, heading(round), columnX(round), CARD_W, 18);
         }
 
-        // boxes
-        g2.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        for (int i = 0; i < nodes.size(); i++) {
-            MatchNode node = nodes.get(i);
-            Point p = points.get(i);
-            String text;
-            Color fill = BOX;
-            if (node.isLeaf() && node.isBye()) {
-                text = "BYE";
-                fill = BOX_TBD;
-            } else if (node.getTeam() == null) {
-                text = "TBD";
-                fill = BOX_TBD;
-            } else {
-                text = node.getTeam().getTeamName();
-            }
-            drawBox(g2, p.x, p.y, text, fill);
-        }
-
-        // root -> trophy -> champion
-        Point root = posOf(tree.getRoot());
-        int cy = root.y + BOX_H / 2;
-        int lineEnd = root.x + BOX_W + COL_GAP / 2;
-        g2.setColor(new Color(0x55, 0x55, 0x55));
-        g2.drawLine(root.x + BOX_W, cy, lineEnd + 20, cy);
-        drawTrophy(g2, lineEnd + 38, cy);
-        boolean decided = tree.getChampion() != null;
-        drawBox(g2, lineEnd + 70, root.y, decided ? tree.getChampion().getTeamName() : "Champion TBD",
-                decided ? CHAMPION : BOX_TBD);
+        drawMatch(g2, tree.getRoot(), 0);
+        drawWinner(g2);
         g2.dispose();
     }
 
-    private void drawBox(Graphics2D g2, int x, int y, String text, Color fill) {
-        g2.setColor(fill);
-        g2.fillRoundRect(x, y, BOX_W, BOX_H, 8, 8);
-        g2.setColor(Color.WHITE);
-        FontMetrics fm = g2.getFontMetrics();
-        Shape oldClip = g2.getClip();
-        g2.clipRect(x + 4, y, BOX_W - 8, BOX_H);
-        g2.drawString(text, x + 10, y + (BOX_H - fm.getHeight()) / 2 + fm.getAscent());
-        g2.setClip(oldClip);
+    private String heading(int round) {
+        int fromFinal = tree.getRounds() - round;
+        if (fromFinal == 0) return "Finals";
+        if (fromFinal == 1) return "Semi Finals";
+        if (fromFinal == 2) return "Quarter Finals";
+        return "Round of " + (2 << fromFinal);
     }
 
-    /** Small trophy drawn with shapes (no emoji font needed). */
-    private void drawTrophy(Graphics2D g2, int cx, int cy) {
-        g2.setColor(new Color(0xE0, 0xA8, 0x20));
-        g2.fillArc(cx - 12, cy - 16, 24, 26, 180, 180);       // cup
-        g2.fillRect(cx - 12, cy - 16, 24, 6);                 // rim
-        g2.setStroke(new BasicStroke(2f));
-        g2.drawArc(cx - 19, cy - 14, 12, 12, 90, 180);        // handles
-        g2.drawArc(cx + 7, cy - 14, 12, 12, 270, 180);
-        g2.fillRect(cx - 2, cy + 8, 4, 6);                    // stem
-        g2.fillRoundRect(cx - 9, cy + 13, 18, 4, 3, 3);       // base
+    private int columnX(int round) { return LEFT + (round - 1) * (CARD_W + COL_GAP); }
+
+    /** Vertical centre of the match at the given position (0 = top) within its round. */
+    private int centerY(int round, int index) {
+        int span = SLOT_H << (round - 1);
+        return TOP + index * span + span / 2;
+    }
+
+    /** Walks the tree from the final down to the first round, drawing every match and its connectors. */
+    private void drawMatch(Graphics2D g2, MatchNode node, int index) {
+        int round = node.getRound();
+        int x = columnX(round);
+        int cy = centerY(round, index);
+
+        if (round > 1) {
+            int mid = x - COL_GAP / 2;
+            int upper = centerY(round - 1, 2 * index);
+            int lower = centerY(round - 1, 2 * index + 1);
+            g2.setColor(Theme.MAROON);
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawLine(mid - COL_GAP / 2, upper, mid, upper);
+            g2.drawLine(mid - COL_GAP / 2, lower, mid, lower);
+            g2.drawLine(mid, upper, mid, lower);
+            g2.drawLine(mid, cy, x, cy);
+            drawMatch(g2, node.getLeft(), 2 * index);
+            drawMatch(g2, node.getRight(), 2 * index + 1);
+        }
+        drawCard(g2, node, x, cy - CARD_H / 2);
+    }
+
+    private void drawCard(Graphics2D g2, MatchNode node, int x, int y) {
+        g2.setColor(CARD_FILL);
+        g2.fillRoundRect(x, y, CARD_W, CARD_H, 8, 8);
+        g2.setColor(Theme.MAROON_LIGHT);
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawRoundRect(x, y, CARD_W, CARD_H, 8, 8);
+
+        // only a first-round slot can be a bye; later empty slots are still to be decided
+        boolean bye1 = node.getLeft().isLeaf() && node.getLeft().isBye();
+        boolean bye2 = node.getRight().isLeaf() && node.getRight().isBye();
+        drawRow(g2, x, y + 6, node.getTeam1(), bye1, node.isPlayed() ? String.valueOf(node.getScore1()) : "");
+        drawRow(g2, x, y + CARD_H / 2 + 1, node.getTeam2(), bye2, node.isPlayed() ? String.valueOf(node.getScore2()) : "");
+    }
+
+    private void drawRow(Graphics2D g2, int x, int y, Team team, boolean bye, String score) {
+        String name = bye ? "BYE" : team == null ? "TBD" : team.getTeamName();
+        g2.setFont(NAME_FONT);
+        g2.setColor(team == null ? Theme.TEXT_MUTED : Theme.TEXT_DARK);
+        FontMetrics fm = g2.getFontMetrics();
+        int baseline = y + (CARD_H / 2 - 8 - fm.getHeight()) / 2 + fm.getAscent();
+        g2.drawString(fit(fm, name, CARD_W - 44), x + 10, baseline);
+        g2.drawString(score, x + CARD_W - 10 - fm.stringWidth(score), baseline);
+    }
+
+    private void drawWinner(Graphics2D g2) {
+        int finalRight = columnX(tree.getRounds()) + CARD_W;
+        int cy = centerY(tree.getRounds(), 0);
+        int x = finalRight + COL_GAP;
+        int y = cy - WINNER_H / 2;
+
+        g2.setColor(Theme.MAROON);
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawLine(finalRight, cy, x, cy);
+
+        g2.setFont(HEADING_FONT);
+        g2.setColor(Theme.TEXT_DARK);
+        drawCentered(g2, "WINNER", x, WINNER_W, y - 8);
+
+        g2.setColor(Theme.MAROON);
+        g2.fillRoundRect(x, y, WINNER_W, WINNER_H, 8, 8);
+        Team champion = tree.getChampion();
+        String name = champion == null ? "TBD" : champion.getTeamName().toUpperCase();
+        g2.setFont(WINNER_FONT);
+        g2.setColor(Color.WHITE);
+        FontMetrics fm = g2.getFontMetrics();
+        drawCentered(g2, fit(fm, name, WINNER_W - 16), x, WINNER_W, y + (WINNER_H - fm.getHeight()) / 2 + fm.getAscent());
+    }
+
+    private static void drawCentered(Graphics2D g2, String text, int x, int width, int baseline) {
+        g2.drawString(text, x + (width - g2.getFontMetrics().stringWidth(text)) / 2, baseline);
+    }
+
+    /** Shortens a long team name with "..." so it stays inside its box. */
+    private static String fit(FontMetrics fm, String text, int width) {
+        if (fm.stringWidth(text) <= width) return text;
+        while (!text.isEmpty() && fm.stringWidth(text + "...") > width) text = text.substring(0, text.length() - 1);
+        return text + "...";
     }
 }

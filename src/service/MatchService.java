@@ -1,8 +1,10 @@
 package service;
 
+import dao.MatchGameDAO;
 import dsa.BracketTree;
 import dsa.MatchNode;
 import dsa.SinglyLinkedList;
+import model.Team;
 import model.Tournament;
 import model.MatchEntry;
 
@@ -14,6 +16,7 @@ public class MatchService {
 
     private final TournamentService tournamentService = new TournamentService();
     private final BracketService bracketService = new BracketService();
+    private final MatchGameDAO gameDAO = new MatchGameDAO();
 
     /** All matches of every tournament that has a bracket (ongoing or completed), newest tournament first. */
     public SinglyLinkedList getAllMatches() throws SQLException {
@@ -57,9 +60,38 @@ public class MatchService {
         return bracketService.getBracket(t);
     }
 
-    /** Saves the score of an ongoing match. Returns an error message, or null on success. */
-    public String recordResult(MatchEntry entry, int score1, int score2) throws SQLException {
-        if (!MatchEntry.ONGOING.equals(entry.getStatus())) return "Only an ongoing match can be scored.";
-        return bracketService.recordResult(entry.getTournament(), entry.getTeam1(), entry.getTeam2(), score1, score2);
+    /** Winner team IDs (Integer) of the games saved for this match, game 1 first. */
+    public SinglyLinkedList getGameWinners(MatchEntry entry) throws SQLException {
+        if (!entry.hasTeams()) return new SinglyLinkedList();
+        return gameDAO.findWinners(entry.getTournament().getTournamentID(),
+                entry.getTeam1().getTeamID(), entry.getTeam2().getTeamID());
+    }
+
+    /**
+     * Saves the winner of the next game. Once a team has the wins needed for the Best of N, the series
+     * score is recorded and the winner advances. Returns an error message, or null on success.
+     */
+    public String recordGame(MatchEntry entry, Team winner) throws SQLException {
+        MatchEntry fresh = reload(entry);
+        if (fresh == null || !MatchEntry.ONGOING.equals(fresh.getStatus())) return "Only an ongoing match can be scored.";
+
+        Team team1 = fresh.getTeam1();
+        Team team2 = fresh.getTeam2();
+        SinglyLinkedList games = getGameWinners(fresh);
+        int wins1 = winner.getTeamID() == team1.getTeamID() ? 1 : 0;
+        int wins2 = 1 - wins1;
+        for (int i = 0; i < games.size(); i++) {
+            if ((Integer) games.get(i) == team1.getTeamID()) wins1++;
+            else wins2++;
+        }
+
+        int need = (fresh.getTournament().getBestOf() + 1) / 2;
+        if (wins1 >= need || wins2 >= need) {
+            String error = bracketService.recordResult(fresh.getTournament(), team1, team2, wins1, wins2);
+            if (error != null) return error;
+        }
+        gameDAO.add(fresh.getTournament().getTournamentID(), team1.getTeamID(), team2.getTeamID(),
+                games.size() + 1, winner.getTeamID());
+        return null;
     }
 }

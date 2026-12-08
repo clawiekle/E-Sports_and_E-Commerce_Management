@@ -87,7 +87,7 @@ public class LoginFrame extends JFrame {
         c.fill = GridBagConstraints.HORIZONTAL;
 
         // logo (put your logo at src/images/logo.png; hidden if the file is missing)
-        ImageIcon icon = loadIcon("/image/logo.png", 90);
+        Icon icon = SmoothImage.load("/image/logo.png", 200, 90, false);
         if (icon != null) logo.setIcon(icon);
         else logo.setVisible(false);
         c.gridy = 0;
@@ -166,14 +166,6 @@ public class LoginFrame extends JFrame {
         c.gridy = 9;
         c.insets = new Insets(0, 0, 0, 0);
         card.add(switchRow, c);
-    }
-
-    private static ImageIcon loadIcon(String path, int height) {
-        URL url = LoginFrame.class.getResource(path);
-        if (url == null) return null;
-        ImageIcon raw = new ImageIcon(url);
-        int w = raw.getIconWidth() * height / Math.max(1, raw.getIconHeight());
-        return new ImageIcon(raw.getImage().getScaledInstance(w, height, Image.SCALE_SMOOTH));
     }
 
     private void setMode(boolean register) {

@@ -43,6 +43,10 @@ public class FanDashboardFrame extends JFrame {
         this.dashboardPanel = new FanDashboardPanel(fan);
         this.merchandisePanel = new FanMerchandisePanel(fan);
         this.tournamentPanel = new FanTournamentPanel(fan);
+        this.tournamentPanel.setOnSupportTeam(team -> {
+            showSection(MERCH);
+            merchandisePanel.showProducts(team);
+        });
         this.dashboardPanel.setOnViewTournament(t -> {
             showSection(TOURNAMENTS);
             tournamentPanel.open(t);

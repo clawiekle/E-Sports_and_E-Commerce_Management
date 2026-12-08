@@ -150,7 +150,9 @@ public class AdminDashboardFrame extends JFrame {
         if (DASHBOARD.equals(key)) dashboardPanel.refresh();
         if (TEAMS.equals(key)) teamPanel.refresh();
         if (TOURNAMENTS.equals(key)) tournamentPanel.refresh();
+        if (MATCHES.equals(key)) matchPanel.refresh();
         if (MERCH.equals(key)) merchandisePanel.refresh();
+        if (REPORTS.equals(key)) reportPanel.refresh();
         //---------------------------------------------------------------------
     }
 
@@ -226,7 +228,7 @@ public class AdminDashboardFrame extends JFrame {
 
     /** Top-left logo: uses /images/logo.png when present, otherwise draws a simple trophy badge. */
     public static class Logo extends JComponent {
-        public final Image image = loadImage("logo", 40, 46);
+        private final gui.SmoothImage image = gui.SmoothImage.load("/image/logo.png", 40, 46, true);
 
         public Logo() { setPreferredSize(new Dimension(42, 48)); }
 
@@ -234,7 +236,8 @@ public class AdminDashboardFrame extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             if (image != null) {
-                g2.drawImage(image, 1, 1, null);
+                image.paintIcon(this, g2, (getWidth() - image.getIconWidth()) / 2,
+                        (getHeight() - image.getIconHeight()) / 2);
             } else {
                 g2.setColor(Theme.INK);
                 g2.fillRoundRect(8, 6, 26, 20, 8, 8);   // cup

@@ -65,26 +65,29 @@ public class MerchandisePanel extends JPanel {
         titleRow.add(title, BorderLayout.WEST);
         titleRow.add(new ProfileBadge("Admin"), BorderLayout.EAST);
 
-        Banner banner = new Banner("TEAM MERCHANDISE", "ADD, EDIT AND REMOVE THE PRODUCTS EACH TEAM SELLS.");
-
         JButton addBtn = new Theme.Btn("+ Add Product", Theme.MAROON, Theme.INK);
         addBtn.addActionListener(e -> showForm(null));
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        JPanel tools = new JPanel(new BorderLayout());
         tools.setOpaque(false);
-        tools.add(addBtn);
-        tools.add(searchBox);
+        tools.add(searchBox, BorderLayout.WEST);
+        tools.add(addBtn, BorderLayout.EAST);
+
+        JLabel sectionLabel = new JLabel("Teams With Merchandise");
+        sectionLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        sectionLabel.setForeground(Color.BLACK);
 
         JPanel north = new JPanel();
         north.setOpaque(false);
         north.setLayout(new BoxLayout(north, BoxLayout.Y_AXIS));
         titleRow.setAlignmentX(LEFT_ALIGNMENT);
-        banner.setAlignmentX(LEFT_ALIGNMENT);
         tools.setAlignmentX(LEFT_ALIGNMENT);
+        sectionLabel.setAlignmentX(LEFT_ALIGNMENT);
         north.add(titleRow);
         north.add(Box.createVerticalStrut(16));
-        north.add(banner);
-        north.add(Box.createVerticalStrut(12));
         north.add(tools);
+        north.add(Box.createVerticalStrut(18));
+        north.add(sectionLabel);
+        north.add(Box.createVerticalStrut(8));
         card.add(north, BorderLayout.NORTH);
 
         teamGrid.setOpaque(false);
@@ -127,7 +130,9 @@ public class MerchandisePanel extends JPanel {
     private void showTeam(Team team) {
         // when the last product of the team is deleted there is nothing left to show -> back to the list
         setOtherCard(new MerchandiseTeamPanel(service, team, this::showList,
-                product -> showForm(product, team), this::showList));
+                product -> showForm(product, team),   // edit icon
+                () -> showForm(null, team),           // "+ Add Product" on the team screen
+                this::showList));
     }
 
     private void showForm(Merchandise existing) {

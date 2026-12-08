@@ -52,6 +52,7 @@ public class TournamentViewPanel extends JPanel {
     private final JPanel pills = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
     private final JButton[] tabButtons = new JButton[TAB_NAMES.length];
     private final JPanel body = new JPanel(new BorderLayout());
+    private final JButton startNowButton = new Theme.Btn("Start Now", Theme.MAROON, Color.WHITE);
 
     /**
      * onEdit and onDeleted are kept so TournamentPanel's call does not change;
@@ -80,7 +81,12 @@ public class TournamentViewPanel extends JPanel {
         JPanel titleRow = new JPanel(new BorderLayout());
         titleRow.setOpaque(false);
         titleRow.add(left, BorderLayout.WEST);
-        titleRow.add(new TournamentPanel.AdminBadge(), BorderLayout.EAST);
+        startNowButton.addActionListener(e -> startNow());
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
+        right.setOpaque(false);
+        right.add(startNowButton);
+        right.add(new TournamentPanel.AdminBadge());
+        titleRow.add(right, BorderLayout.EAST);
 
         // ---- info pills
         pills.setOpaque(false);
@@ -161,6 +167,7 @@ public class TournamentViewPanel extends JPanel {
 
     private void updateHeader() {
         title.setText(tournament.getTournamentName());
+        startNowButton.setVisible(tournament.getStatus() == Tournament.Status.UPCOMING);
         pills.removeAll();
         pills.add(new Pill(tournament.getGameName()));
         pills.add(new Pill("Best of " + tournament.getBestOf()));
@@ -173,6 +180,20 @@ public class TournamentViewPanel extends JPanel {
         }
         pills.revalidate();
         pills.repaint();
+    }
+
+    /** Asks for confirmation, starts the tournament and opens its matches. */
+    private void startNow() {
+        int ok = JOptionPane.showConfirmDialog(this,
+                "Start \"" + tournament.getTournamentName() + "\" now?\n"
+                        + "Teams and details can no longer be changed afterwards.",
+                "Start Now", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (ok != JOptionPane.YES_OPTION) return;
+        run(() -> {
+            String error = service.startNow(tournament);
+            if (error == null) currentTab = MATCHES;
+            return error;
+        });
     }
 
     // ------------------------------------------------------------- Teams tab
@@ -209,6 +230,9 @@ public class TournamentViewPanel extends JPanel {
             TournamentPanel.styleTable(table);
             table.getColumnModel().getColumn(0).setPreferredWidth(50);
             table.getColumnModel().getColumn(1).setPreferredWidth(260);
+            if (tournament.getStatus() == Tournament.Status.COMPLETED && standings != null && standings.size() > 0) {
+                highlightChampion(table);
+            }
             p.add(TournamentPanel.tableScroll(table), BorderLayout.CENTER);
         }
 
@@ -283,14 +307,7 @@ public class TournamentViewPanel extends JPanel {
         head.setFont(new Font("Segoe UI", Font.BOLD, 18));
         head.setAlignmentX(Component.LEFT_ALIGNMENT);
         list.add(head);
-        if (tournament.getStatus() == Tournament.Status.ONGOING) {
-            JLabel hint = new JLabel("Click a pending match to record its result.");
-            hint.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-            hint.setForeground(new Color(0x77, 0x77, 0x77));
-            hint.setAlignmentX(Component.LEFT_ALIGNMENT);
-            list.add(Box.createVerticalStrut(2));
-            list.add(hint);
-        }
+        // scores are recorded in Match Management only, so this list is read-only
         list.add(Box.createVerticalStrut(14));
 
         SinglyLinkedList matches = tree.getMatches();
@@ -327,7 +344,6 @@ public class TournamentViewPanel extends JPanel {
     /** One row of the match schedule: Match ID, Team 1 VS Team 2, date/time and a status badge. */
     private JComponent matchCard(MatchNode n, int index) {
         boolean ready = n.getTeam1() != null && n.getTeam2() != null;
-        boolean canRecord = tournament.getStatus() == Tournament.Status.ONGOING && ready && !n.isPlayed();
 
         Theme.Card card = new Theme.Card(TournamentPanel.PANEL_GRAY, 14);
         card.setLayout(new GridLayout(1, 6, 8, 0));
@@ -352,13 +368,6 @@ public class TournamentViewPanel extends JPanel {
         badgeCell.add(new Badge(status));
         card.add(badgeCell);
 
-        if (canRecord) {
-            card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            card.setToolTipText("Click to record the result");
-            card.addMouseListener(new MouseAdapter() {
-                @Override public void mouseClicked(MouseEvent e) { recordResult(n); }
-            });
-        }
         return card;
     }
 
@@ -380,30 +389,6 @@ public class TournamentViewPanel extends JPanel {
         return l;
     }
 
-    private void recordResult(MatchNode node) {
-        if (node.isPlayed() || node.getTeam1() == null || node.getTeam2() == null) {
-            JOptionPane.showMessageDialog(this, "That match is not ready, or it was already played.");
-            return;
-        }
-        int need = (tournament.getBestOf() + 1) / 2;
-        JSpinner s1 = new JSpinner(new SpinnerNumberModel(0, 0, need, 1));
-        JSpinner s2 = new JSpinner(new SpinnerNumberModel(0, 0, need, 1));
-        JPanel form = new JPanel(new GridLayout(2, 2, 10, 8));
-        form.add(new JLabel(node.getTeam1().getTeamName()));
-        form.add(s1);
-        form.add(new JLabel(node.getTeam2().getTeamName()));
-        form.add(s2);
-
-        int choice = JOptionPane.showConfirmDialog(this, form,
-                "Result - Best of " + tournament.getBestOf() + " (first to " + need + ")",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (choice != JOptionPane.OK_OPTION) return;
-
-        int a = (Integer) s1.getValue();
-        int b = (Integer) s2.getValue();
-        run(() -> bracketService.recordResult(tournament, node.getTeam1(), node.getTeam2(), a, b));
-    }
-
     // ----------------------------------------------------------- Bracket tab
 
     private JComponent buildBracketTab() throws SQLException {
@@ -411,13 +396,34 @@ public class TournamentViewPanel extends JPanel {
         if (tree == null) {
             return padded(message(notCreatedText("No bracket has been created yet.", "The bracket")));
         }
-        JScrollPane scroll = new JScrollPane(new BracketDiagram(tree));
-        scroll.setBorder(null);
-        scroll.getViewport().setBackground(Theme.CREAM);
-        return scroll;
+        return BracketDiagram.inScroll(tree);
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** Gold row + gold left edge on rank 1, same look as the fan portal's Rankings tab. */
+    private static void highlightChampion(JTable table) {
+        final Color goldRow = new Color(0xE3, 0xDB, 0xA8);
+        final Color goldEdge = new Color(0xC9, 0xA8, 0x3A);
+        javax.swing.table.DefaultTableCellRenderer r = new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
+                                                                     boolean focus, int row, int col) {
+                super.getTableCellRendererComponent(t, v, sel, false, row, col);
+                boolean gold = row == 0;
+                setOpaque(gold || sel);
+                setBackground(gold ? goldRow : TournamentPanel.SELECT_GRAY);
+                setForeground(Color.BLACK);
+                setFont(new Font("Segoe UI", gold ? Font.BOLD : Font.PLAIN, 13));
+                setHorizontalAlignment(CENTER);
+                setBorder(gold && col == 0
+                        ? BorderFactory.createMatteBorder(0, 4, 0, 0, goldEdge)
+                        : new EmptyBorder(0, 8, 0, 8));
+                return this;
+            }
+        };
+        table.setDefaultRenderer(Object.class, r);
+        table.setDefaultRenderer(Integer.class, r);
+    }
 
     /**
      * Text shown when there is no bracket / match yet:

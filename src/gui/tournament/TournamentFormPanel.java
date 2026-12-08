@@ -341,7 +341,7 @@ public class TournamentFormPanel extends JPanel {
         JLayeredPane layer = root.getLayeredPane();
         hideNotice();
 
-        JLabel text = new JLabel("<html><div style='text-align:center;'>" + message + "</div></html>",
+        JLabel text = new JLabel("<html><div style='text-align:center;width:300px;'>" + message + "</div></html>",
                 SwingConstants.CENTER);
         text.setFont(new Font("Segoe UI", Font.BOLD, 15));
         text.setForeground(Theme.MAROON);
@@ -382,12 +382,17 @@ public class TournamentFormPanel extends JPanel {
         box.add(iconRow, BorderLayout.NORTH);
         box.add(text, BorderLayout.CENTER);
 
-        Dimension size = box.getPreferredSize();
-        int w = Math.max(320, Math.min(460, size.width));
-        text.setPreferredSize(null);
-        box.setSize(w, box.getPreferredSize().height);
-        Point center = SwingUtilities.convertPoint(this, getWidth() / 2, getHeight() / 2, layer);
-        box.setLocation(center.x - box.getWidth() / 2, center.y - box.getHeight() / 2);
+        box.setSize(box.getPreferredSize());   // the fixed-width text wraps, so nothing is cut
+
+        // centre on the part of the form the user can actually see (the form sits in a scroll pane,
+        // so its own centre can be far below the window); fall back to the window centre
+        Rectangle vis = getVisibleRect();
+        Point center = vis.isEmpty()
+                ? new Point(layer.getWidth() / 2, layer.getHeight() / 2)
+                : SwingUtilities.convertPoint(this, vis.x + vis.width / 2, vis.y + vis.height / 2, layer);
+        int x = Math.max(8, Math.min(center.x - box.getWidth() / 2, layer.getWidth() - box.getWidth() - 8));
+        int y = Math.max(8, Math.min(center.y - box.getHeight() / 2, layer.getHeight() - box.getHeight() - 8));
+        box.setLocation(x, y);
         box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         box.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) { hideNotice(); }

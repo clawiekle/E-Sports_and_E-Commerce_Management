@@ -1,5 +1,7 @@
 package model.report;
 
+import dsa.BracketTree;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -10,6 +12,7 @@ public class TournamentReport {
     private String tournamentFormat;
     private List<Object[]> standings;
     private List<Object[]> matchResults;
+    private BracketTree bracket;   // null until the tournament has a bracket
 
     public TournamentReport() {
         this.champion = "—";
@@ -19,6 +22,9 @@ public class TournamentReport {
         this.standings = new ArrayList<>();
         this.matchResults = new ArrayList<>();
     }
+
+    public BracketTree getBracket() { return bracket; }
+    public void setBracket(BracketTree bracket) { this.bracket = bracket; }
 
     public String getChampion() { return champion; }
     public void setChampion(String champion) { this.champion = champion; }

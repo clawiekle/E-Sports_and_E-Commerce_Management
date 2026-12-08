@@ -18,9 +18,14 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Read-only tournament details for fans.
@@ -41,6 +46,7 @@ public class FanTournamentViewPanel extends JPanel {
     private final TournamentService service = new TournamentService();
     private final BracketService bracketService = new BracketService();
     private final Runnable onBack;
+    private final Consumer<Team> onOpenTeam;
     private Tournament tournament;
 
     private final JLabel title = new JLabel();
@@ -48,9 +54,10 @@ public class FanTournamentViewPanel extends JPanel {
     private final JButton[] tabButtons = new JButton[TAB_NAMES.length];
     private final JPanel body = new JPanel(new BorderLayout());
 
-    public FanTournamentViewPanel(Fan fan, Tournament tournament, Runnable onBack) {
+    public FanTournamentViewPanel(Fan fan, Tournament tournament, Runnable onBack, Consumer<Team> onOpenTeam) {
         this.tournament = tournament;
         this.onBack = onBack;
+        this.onOpenTeam = onOpenTeam;
 
         setLayout(new BorderLayout(0, 8));
         setBackground(Theme.CREAM);
@@ -171,16 +178,47 @@ public class FanTournamentViewPanel extends JPanel {
         SinglyLinkedList registered = service.getTeams(tournament);
         if (registered.size() == 0) return padded(FanTournamentUI.message("No team has joined this tournament yet."));
 
-        DefaultTableModel model = readOnlyModel("#", "Team", "Game");
-        for (int i = 0; i < registered.size(); i++) {
-            Team t = (Team) registered.get(i);
-            model.addRow(new Object[]{i + 1, t.getTeamName(), tournament.getGameName()});
+        // Once the bracket exists the teams are listed by standing; before that, in registration order with 0s.
+        SinglyLinkedList standings = bracketService.getStandings(tournament);
+        List<Team> teams = new ArrayList<>();
+        DefaultTableModel model = readOnlyModel("#", "Team", "Matches Played", "Wins", "Losses");
+        if (standings != null && standings.size() > 0) {
+            for (int i = 0; i < standings.size(); i++) {
+                Standing s = (Standing) standings.get(i);
+                Team t = findByName(registered, s.getTeamName());
+                if (t == null) continue;
+                teams.add(t);
+                model.addRow(new Object[]{teams.size(), s.getTeamName(), s.getPlayed(), s.getWon(), s.getLost()});
+            }
+        } else {
+            for (int i = 0; i < registered.size(); i++) {
+                Team t = (Team) registered.get(i);
+                teams.add(t);
+                model.addRow(new Object[]{i + 1, t.getTeamName(), 0, 0, 0});
+            }
         }
+
         JTable table = new JTable(model);
         FanTournamentUI.styleTable(table);
-        table.getColumnModel().getColumn(0).setPreferredWidth(60);
-        table.getColumnModel().getColumn(1).setPreferredWidth(300);
-        return section("Registered Teams", FanTournamentUI.tableCard(table));
+        table.getColumnModel().getColumn(0).setPreferredWidth(50);
+        table.getColumnModel().getColumn(1).setPreferredWidth(260);
+        table.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        table.setToolTipText("Click a team to view its details");
+        table.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                int row = table.rowAtPoint(e.getPoint());
+                if (row >= 0 && row < teams.size()) onOpenTeam.accept(teams.get(row));
+            }
+        });
+        return FanTournamentUI.tableCard(table);
+    }
+
+    private static Team findByName(SinglyLinkedList teams, String name) {
+        for (int i = 0; i < teams.size(); i++) {
+            Team t = (Team) teams.get(i);
+            if (t.getTeamName().equals(name)) return t;
+        }
+        return null;
     }
 
     // ------------------------------------------------------------ Bracket tab
@@ -188,12 +226,7 @@ public class FanTournamentViewPanel extends JPanel {
     private JComponent buildBracketTab() throws SQLException {
         BracketTree tree = bracketService.getBracket(tournament);
         if (tree == null) return padded(FanTournamentUI.message(notCreatedText("The bracket")));
-        JScrollPane scroll = new JScrollPane(new BracketDiagram(tree));
-        scroll.setBorder(null);
-        scroll.getViewport().setBackground(Theme.CREAM);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.getHorizontalScrollBar().setUnitIncrement(16);
-        return scroll;
+        return BracketDiagram.inScroll(tree);
     }
 
     // ----------------------------------------------------------- Rankings tab
