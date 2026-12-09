@@ -25,6 +25,7 @@ public class AccountCreatedFrame extends JFrame {
         setSize(960, 680);
         setMinimumSize(new Dimension(640, 480));
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);        // open maximized: fill the whole screen
 
         BackgroundPanel background = new BackgroundPanel();
         background.setLayout(new GridBagLayout());
@@ -42,14 +43,14 @@ public class AccountCreatedFrame extends JFrame {
         check.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel title = new JLabel("ACCOUNT CREATED!", SwingConstants.CENTER);
-        title.setFont(new Font("Segoe UI", Font.BOLD, 30));
+        title.setFont(new Font("Arial", Font.BOLD, 28));
         title.setForeground(INK);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel message = new JLabel(
                 "<html><div style='text-align:center'>Your account has been created successfully.<br>"
                         + "You're all set to get started.</div></html>", SwingConstants.CENTER);
-        message.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        message.setFont(new Font("Arial", Font.PLAIN, 13));
         message.setForeground(new Color(70, 60, 55));
         message.setAlignmentX(Component.CENTER_ALIGNMENT);
 
@@ -162,7 +163,7 @@ public class AccountCreatedFrame extends JFrame {
     private static class PillButton extends JButton {
         PillButton(String text) {
             super(text);
-            setFont(new Font(Font.MONOSPACED, Font.BOLD, 13));
+            setFont(new Font("Arial", Font.BOLD, 13));
             setForeground(Color.WHITE);
             setContentAreaFilled(false);
             setBorderPainted(false);

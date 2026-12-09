@@ -19,14 +19,9 @@ final class FanTournamentUI {
 
     private FanTournamentUI() { }
 
+    /** Fill colour of a status pill (from the shared StatusPill). */
     static Color statusColor(String status) {
-        switch (status == null ? "" : status.trim().toLowerCase()) {
-            case "ongoing":   return new Color(0xD9, 0xA4, 0x6A);
-            case "upcoming":  return new Color(0x8F, 0xB4, 0xE0);
-            case "completed": return new Color(0xA9, 0xCF, 0x9B);
-            case "cancelled": return new Color(0xE0, 0x9A, 0x9A);
-            default:          return Color.LIGHT_GRAY;
-        }
+        return gui.StatusPill.colors(status)[0];
     }
 
     /** Light-grey table, centred text, thin vertical dividers. */
@@ -105,31 +100,13 @@ final class FanTournamentUI {
 
     // ------------------------------------------------------------------ widgets
 
-    /** Rounded status pill used in the Status column (Completed, Ongoing, ...). */
+    /** Status column (Completed, Ongoing, ...): the shared StatusPill, same as the admin portal. */
     static class StatusRenderer extends DefaultTableCellRenderer {
+        private final javax.swing.table.TableCellRenderer pill = gui.StatusPill.renderer(SELECT_GRAY);
+
         @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
                                                                  boolean focus, int r, int c) {
-            String status = v == null ? "" : v.toString();
-            JLabel badge = new JLabel(status, SwingConstants.CENTER) {
-                @Override protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(statusColor(status));
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                    g2.dispose();
-                    super.paintComponent(g);
-                }
-            };
-            badge.setOpaque(false);
-            badge.setForeground(new Color(0x33, 0x33, 0x33));
-            badge.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-            badge.setPreferredSize(new Dimension(70, 20));
-
-            JPanel wrap = new JPanel(new GridBagLayout());
-            wrap.setOpaque(sel);
-            wrap.setBackground(SELECT_GRAY);
-            wrap.add(badge);
-            return wrap;
+            return pill.getTableCellRendererComponent(t, v, sel, focus, r, c);
         }
     }
 

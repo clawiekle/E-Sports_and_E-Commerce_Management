@@ -101,7 +101,9 @@ public class FeaturedTournamentCard extends Theme.Card {
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
         left.setBorder(new EmptyBorder(24, 28, 24, 20));
 
-        Badge badge = new Badge(badgeText(t), badgeColor(t));
+        Color[] pc = gui.StatusPill.colors(t.getStatus().getLabel());   // same colours as the admin status pill
+        Badge badge = new Badge(badgeText(t), pc[0]);
+        badge.setForeground(pc[1]);
         badge.setAlignmentX(LEFT_ALIGNMENT);
 
         JLabel title = new JLabel(t.getTournamentName());
@@ -149,14 +151,6 @@ public class FeaturedTournamentCard extends Theme.Card {
         }
     }
 
-    private static Color badgeColor(Tournament t) {
-        switch (t.getStatus()) {
-            case ONGOING:   return new Color(0xD9, 0xA4, 0x6A);
-            case COMPLETED: return GOLD;
-            default:        return new Color(0x8F, 0xB4, 0xE0);
-        }
-    }
-
     // ----------------------------------------------------------------- widgets
 
     /** Small rounded status tag above the tournament name. */
@@ -167,7 +161,7 @@ public class FeaturedTournamentCard extends Theme.Card {
             super(text);
             this.fill = fill;
             setOpaque(false);
-            setFont(new Font("Segoe UI", Font.BOLD, 10));
+            setFont(gui.StatusPill.FONT);
             setForeground(BADGE_TEXT);
             setBorder(new EmptyBorder(4, 10, 4, 10));
         }
@@ -178,7 +172,7 @@ public class FeaturedTournamentCard extends Theme.Card {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(fill);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, getHeight(), getHeight());
             g2.dispose();
             super.paintComponent(g);
         }
@@ -235,10 +229,16 @@ public class FeaturedTournamentCard extends Theme.Card {
                 g2.setPaint(new GradientPaint(0, 0, new Color(0xB3, 0x2A, 0x4A), w, h, new Color(0x1E, 0x03, 0x0A)));
                 g2.fillRect(0, 0, w, h);
                 g2.setColor(new Color(255, 248, 231, 70));
-                g2.setFont(new Font("Segoe UI", Font.BOLD, 40));
-                FontMetrics fm = g2.getFontMetrics();
+                // start at 30 and shrink until the whole game name fits inside the card
                 String text = gameName.toUpperCase();
-                g2.drawString(text, Math.max(10, (w - fm.stringWidth(text)) / 2), (h - fm.getHeight()) / 2 + fm.getAscent());
+                int size = 30;
+                g2.setFont(new Font("Arial", Font.BOLD, size));
+                while (size > 12 && g2.getFontMetrics().stringWidth(text) > w - 32) {
+                    size--;
+                    g2.setFont(new Font("Arial", Font.BOLD, size));
+                }
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(text, Math.max(16, (w - fm.stringWidth(text)) / 2), (h - fm.getHeight()) / 2 + fm.getAscent());
             }
             g2.dispose();
         }

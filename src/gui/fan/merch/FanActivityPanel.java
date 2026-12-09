@@ -78,7 +78,7 @@ public class FanActivityPanel extends JPanel {
         body.add(Box.createVerticalStrut(28));
 
         JLabel history = new JLabel("ACTIVITY HISTORY");
-        history.setFont(new Font(Font.MONOSPACED, Font.BOLD, 15));
+        history.setFont(new Font("Arial", Font.BOLD, 15));
         history.setForeground(Color.BLACK);
         history.setAlignmentX(LEFT_ALIGNMENT);
         body.add(history);
@@ -106,7 +106,7 @@ public class FanActivityPanel extends JPanel {
         left.setOpaque(false);
         if (onBack != null) left.add(FanMerchandisePanel.backArrow(onBack));
         JLabel title = new JLabel(titleText);
-        title.setFont(Theme.TITLE.deriveFont(20f));
+        title.setFont(new Font("Arial", Font.BOLD, 20));
         title.setForeground(Color.BLACK);
         left.add(title);
 
@@ -152,12 +152,12 @@ public class FanActivityPanel extends JPanel {
         coinWrap.add(coin);
 
         JLabel caption = new JLabel("YOUR TOKEN BALANCE");
-        caption.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        caption.setFont(new Font("Arial", Font.PLAIN, 12));
         caption.setForeground(Theme.INK);
-        balance.setFont(new Font("Segoe UI", Font.PLAIN, 44));
+        balance.setFont(new Font("Arial", Font.PLAIN, 44));
         balance.setForeground(Theme.INK);
         JLabel unit = new JLabel("tokens");
-        unit.setFont(new Font("Segoe UI", Font.PLAIN, 15));
+        unit.setFont(new Font("Arial", Font.PLAIN, 15));
         unit.setForeground(Theme.INK);
         JPanel amount = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         amount.setOpaque(false);
@@ -235,10 +235,10 @@ public class FanActivityPanel extends JPanel {
         iconWrap.add(icon);
 
         JLabel t = new JLabel(title);
-        t.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        t.setFont(new Font("Arial", Font.BOLD, 15));
         t.setForeground(Color.BLACK);
         JLabel c = new JLabel(caption);
-        c.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        c.setFont(new Font("Arial", Font.PLAIN, 11));
         c.setForeground(new Color(0x33, 0x33, 0x33));
         JPanel text = new JPanel();
         text.setOpaque(false);
@@ -283,12 +283,8 @@ public class FanActivityPanel extends JPanel {
 
     // ------------------------------------------------------------- records list
 
-    private static final String[] TIMEFRAMES = {"Today", "Last 7 Days", "Last 30 Days", "All Time"};
+    private static final String[] TIMEFRAMES = gui.TimeRanges.OPTIONS;
     private static final Color GREEN = new Color(0x2E, 0x7D, 0x32);
-    private static final Color GREEN_PILL = new Color(0xB9, 0xE0, 0xA5);
-    private static final Color RED_PILL = new Color(0xF4, 0xB4, 0xB4);
-    private static final Color RED_TEXT = new Color(0xA3, 0x1F, 0x1F);
-    private static final Color GREEN_TEXT = new Color(0x2F, 0x5E, 0x1E);
     private static final java.time.format.DateTimeFormatter WHEN =
             java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy • h:mm a", java.util.Locale.US);
 
@@ -319,7 +315,7 @@ public class FanActivityPanel extends JPanel {
         rows.setOpaque(false);
         rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
         JComboBox<String> timeframe = new JComboBox<>(TIMEFRAMES);
-        timeframe.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        timeframe.setFont(new Font("Arial", Font.PLAIN, 12));
         timeframe.setPreferredSize(new Dimension(130, 26));
         timeframe.setFocusable(false);
         Runnable fill = () -> fillRows(kind, rows, (String) timeframe.getSelectedItem());
@@ -331,12 +327,12 @@ public class FanActivityPanel extends JPanel {
         bar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, ROW_LINE), new EmptyBorder(10, 6, 10, 6)));
         JLabel tf = new JLabel("Timeframe");
-        tf.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        tf.setFont(new Font("Arial", Font.BOLD, 12));
         bar.add(tf);
         bar.add(timeframe);
 
         JLabel lt = new JLabel(listTitle);
-        lt.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        lt.setFont(new Font("Arial", Font.BOLD, 15));
         lt.setForeground(Color.BLACK);
         lt.setBorder(new EmptyBorder(14, 18, 6, 18));
 
@@ -393,10 +389,10 @@ public class FanActivityPanel extends JPanel {
         };
         icon.setPreferredSize(new Dimension(46, 46));
         JLabel t = new JLabel(title);
-        t.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        t.setFont(new Font("Arial", Font.BOLD, 20));
         t.setForeground(Color.BLACK);
         JLabel c = new JLabel(caption);
-        c.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        c.setFont(new Font("Arial", Font.PLAIN, 11));
         c.setForeground(new Color(0x33, 0x33, 0x33));
         JPanel text = new JPanel();
         text.setOpaque(false);
@@ -411,12 +407,7 @@ public class FanActivityPanel extends JPanel {
     }
 
     private static boolean inTimeframe(java.time.LocalDateTime at, String frame) {
-        if (at == null || "All Time".equals(frame)) return true;
-        java.time.LocalDate today = java.time.LocalDate.now();
-        java.time.LocalDate day = at.toLocalDate();
-        if ("Today".equals(frame)) return day.equals(today);
-        int days = "Last 7 Days".equals(frame) ? 6 : 29;
-        return !day.isBefore(today.minusDays(days));
+        return gui.TimeRanges.contains(frame, at);
     }
 
     private static java.time.LocalDateTime parse(String iso) {
@@ -453,13 +444,13 @@ public class FanActivityPanel extends JPanel {
             left.setOpaque(false);
             left.add(greenTile());
             JLabel name = new JLabel(what);
-            name.setFont(new Font("Segoe UI", Font.BOLD, 13));
+            name.setFont(new Font("Arial", Font.BOLD, 13));
             left.add(name);
             row.add(left);
             row.add(cell(r[0], SwingConstants.CENTER));
             JPanel pill = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             pill.setOpaque(false);
-            pill.add(new Pill("Successful", GREEN_PILL, GREEN_TEXT));
+            pill.add(gui.StatusPill.label("Successful"));
             row.add(pill);
             addRow(rows, row, 64);
         }
@@ -481,7 +472,7 @@ public class FanActivityPanel extends JPanel {
             boolean spent = amount < 0;
             JPanel typeCell = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
             typeCell.setOpaque(false);
-            typeCell.add(spent ? new Pill("Spent", RED_PILL, RED_TEXT) : new Pill("Earned", GREEN_PILL, GREEN_TEXT));
+            typeCell.add(gui.StatusPill.label(spent ? "Spent" : "Earned"));
             addRow(rows, tokenRow(cell(r[0], SwingConstants.CENTER), typeCell,
                     cell(tokenDetails(r[2]), SwingConstants.CENTER),
                     cell((amount > 0 ? "+" : "") + amount, SwingConstants.CENTER),
@@ -542,12 +533,12 @@ public class FanActivityPanel extends JPanel {
             imgWrap.add(img);
 
             JLabel team = new JLabel(it[2] == null ? "Team" : "Team " + it[2]);
-            team.setFont(new Font("Segoe UI", Font.BOLD, 13));
+            team.setFont(new Font("Arial", Font.BOLD, 13));
             JLabel prod = new JLabel(it[3] + " (x" + it[4] + ")");
-            prod.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            prod.setFont(new Font("Arial", Font.PLAIN, 12));
             prod.setForeground(Theme.MAROON);
             JLabel price = new JLabel(gui.merch.Money.format((java.math.BigDecimal) it[5]));
-            price.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            price.setFont(new Font("Arial", Font.BOLD, 12));
             JPanel text = new JPanel();
             text.setOpaque(false);
             text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
@@ -564,10 +555,10 @@ public class FanActivityPanel extends JPanel {
 
             int year = at.getYear();
             JLabel no = new JLabel(String.format("Order #ES-%d-%05d", year, (Integer) it[0]), SwingConstants.RIGHT);
-            no.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            no.setFont(new Font("Arial", Font.PLAIN, 11));
             no.setForeground(Theme.TEXT_MUTED);
             JLabel when = new JLabel(at.format(WHEN), SwingConstants.RIGHT);
-            when.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+            when.setFont(new Font("Arial", Font.PLAIN, 11));
             when.setForeground(Theme.TEXT_MUTED);
             JPanel meta = new JPanel(new GridLayout(2, 1));
             meta.setOpaque(false);
@@ -579,7 +570,7 @@ public class FanActivityPanel extends JPanel {
 
             JPanel pillWrap = new JPanel(new GridBagLayout());
             pillWrap.setOpaque(false);
-            pillWrap.add(new Pill("Completed", GREEN_PILL, GREEN_TEXT));
+            pillWrap.add(gui.StatusPill.label("Completed"));
 
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 22, 0));
             right.setOpaque(false);
@@ -603,20 +594,20 @@ public class FanActivityPanel extends JPanel {
 
     private static JLabel cell(String text, int align) {
         JLabel l = new JLabel(text, align);
-        l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        l.setFont(new Font("Arial", Font.PLAIN, 12));
         l.setForeground(Color.BLACK);
         return l;
     }
 
     private static JLabel bold(String text) {
         JLabel l = cell(text, SwingConstants.CENTER);
-        l.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        l.setFont(new Font("Arial", Font.BOLD, 12));
         return l;
     }
 
     private static JLabel muted(String text) {
         JLabel l = new JLabel(text);
-        l.setFont(Theme.BASE);
+        l.setFont(new Font("Arial", Font.PLAIN, 14));
         l.setForeground(Theme.TEXT_MUTED);
         l.setBorder(new EmptyBorder(10, 4, 10, 4));
         return l;
@@ -640,26 +631,6 @@ public class FanActivityPanel extends JPanel {
         };
         t.setPreferredSize(new Dimension(38, 38));
         return t;
-    }
-
-    /** Small rounded status pill ("Successful", "Earned", "Spent", "Completed"). */
-    private static class Pill extends JLabel {
-        private final Color fill;
-        Pill(String text, Color fill, Color fg) {
-            super(text, SwingConstants.CENTER);
-            this.fill = fill;
-            setFont(new Font("Segoe UI", Font.BOLD, 11));
-            setForeground(fg);
-            setBorder(new EmptyBorder(3, 14, 3, 14));
-        }
-        @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(fill);
-            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, getHeight(), getHeight());
-            g2.dispose();
-            super.paintComponent(g);
-        }
     }
 
     /** Shared icon drawing for the overview rows and the section headings. */
@@ -735,7 +706,7 @@ public class FanActivityPanel extends JPanel {
             g2.drawOval(14, cy + 5, 2, 2);
             g2.drawOval(21, cy + 5, 2, 2);
 
-            g2.setFont(new Font("Segoe UI", Font.PLAIN, 10));
+            g2.setFont(new Font("Arial", Font.PLAIN, 10));
             g2.setColor(Color.BLACK);
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString("Cart", 33, cy + fm.getAscent() / 2 - 1);

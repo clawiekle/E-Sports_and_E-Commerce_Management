@@ -90,7 +90,7 @@ public class ReportService {
     }
 
     public UserActivityReport getUserActivityReport() {
-        return getUserActivityReport("This Week", "");
+        return getUserActivityReport("Last 7 Days", "");
     }
 
     public UserActivityReport getUserActivityReport(String timeRange, String searchQuery) {

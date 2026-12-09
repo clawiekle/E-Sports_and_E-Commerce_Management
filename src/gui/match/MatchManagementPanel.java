@@ -212,18 +212,11 @@ public class MatchManagementPanel extends JPanel {
         int[] widths = {80, 170, 210, 110, 100, 80};
         for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
 
-        table.getColumnModel().getColumn(STATUS_COL).setCellRenderer((t, v, sel, focus, r, c) ->
-                new Pill(String.valueOf(v), statusColor(String.valueOf(v)), Theme.TEXT_DARK, sel));
+        table.getColumnModel().getColumn(STATUS_COL).setCellRenderer(gui.StatusPill.renderer(Theme.CARD_GRAY));
         table.getColumnModel().getColumn(ACTION_COL).setCellRenderer((t, v, sel, focus, r, c) -> {
             boolean live = MatchEntry.ONGOING.equals(tableModel.getAt(r).getStatus());
             return new Pill("View", live ? Theme.MAROON : Theme.CARD_GRAY, live ? Color.WHITE : Theme.TEXT_MUTED, sel);
         });
-    }
-
-    private static Color statusColor(String status) {
-        if (MatchEntry.COMPLETED.equals(status)) return new Color(0xBB, 0xF7, 0xD0);
-        if (MatchEntry.ONGOING.equals(status)) return new Color(0xFD, 0xBA, 0x74);
-        return new Color(0xFD, 0xE6, 0x8A);
     }
 
     private void showList() {
@@ -353,7 +346,10 @@ public class MatchManagementPanel extends JPanel {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(caption, BorderLayout.WEST);
-        top.add(new Pill(m.getStatus(), statusColor(m.getStatus()), Theme.TEXT_DARK, false), BorderLayout.EAST);
+        JPanel statusWrap = new JPanel(new GridBagLayout());
+        statusWrap.setOpaque(false);
+        statusWrap.add(gui.StatusPill.label(m.getStatus()));
+        top.add(statusWrap, BorderLayout.EAST);
         card.add(top, BorderLayout.NORTH);
 
         boolean started = !MatchEntry.UPCOMING.equals(m.getStatus());

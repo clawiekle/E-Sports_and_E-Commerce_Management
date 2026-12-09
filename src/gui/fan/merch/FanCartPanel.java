@@ -102,7 +102,7 @@ class FanCartPanel extends JPanel {
         checkout.setPreferredSize(new Dimension(140, 40));
         checkout.addActionListener(e -> {
             if (!cart.hasSelection()) {
-                controller.warn("Tick at least one item to check out.");
+                controller.warn("Click at least one item to check out.");
                 return;
             }
             controller.showCheckout();

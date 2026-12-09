@@ -319,7 +319,7 @@ public class MerchandiseTeamPanel extends JPanel {
                 case 2: return m.getCategoryName() == null ? "-" : m.getCategoryName();
                 case 3: return Money.format(m.getPrice());
                 case 4: return m.getStock();
-                case 5: return m.getStock() > 0 ? "In Stock" : "Out of Stock";
+                case 5: return m.getStock() == 0 ? "Out of Stock" : m.getStock() <= 5 ? "Low Stock" : "In Stock";
                 default: return "";
             }
         }
@@ -382,30 +382,13 @@ public class MerchandiseTeamPanel extends JPanel {
         }
     }
 
-    /** Green "In Stock" / red "Out of Stock" pill. */
+    /** In Stock / Low Stock / Out of Stock: the shared StatusPill (same look as every other management). */
     private static class StatusRenderer implements TableCellRenderer {
+        private final TableCellRenderer pill = gui.StatusPill.renderer(SELECTED);
+
         @Override public Component getTableCellRendererComponent(JTable t, Object value,
                                                                  boolean selected, boolean focus, int row, int column) {
-            String status = value == null ? "" : value.toString();
-            JLabel badge = new JLabel(status, SwingConstants.CENTER) {
-                @Override protected void paintComponent(Graphics g) {
-                    Graphics2D g2 = (Graphics2D) g.create();
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor("In Stock".equals(status) ? new Color(0x3E, 0x7D, 0x4F) : new Color(0xC9, 0x4B, 0x4B));
-                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                    g2.dispose();
-                    super.paintComponent(g);
-                }
-            };
-            badge.setOpaque(false);
-            badge.setForeground(Color.WHITE);
-            badge.setFont(new Font("Segoe UI", Font.BOLD, 11));
-            badge.setPreferredSize(new Dimension(88, 22));
-            JPanel wrapper = new JPanel(new GridBagLayout());
-            wrapper.setOpaque(selected);
-            wrapper.setBackground(SELECTED);
-            wrapper.add(badge);
-            return wrapper;
+            return pill.getTableCellRendererComponent(t, value, selected, focus, row, column);
         }
     }
 }

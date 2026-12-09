@@ -49,6 +49,7 @@ public class AdminDashboardFrame extends JFrame {
         setSize(1120, 700);
         setMinimumSize(new Dimension(960, 620));
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);        // open maximized: fill the whole screen
         setLayout(new BorderLayout());
 
         content.setBackground(Theme.CREAM);
@@ -157,11 +158,10 @@ public class AdminDashboardFrame extends JFrame {
     }
 
     private void logout() {
-        int choice = JOptionPane.showConfirmDialog(this, "Log out of the admin dashboard?", "Logout",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (choice != JOptionPane.YES_OPTION) return;
-        onLogout.run(); // opens the login screen first so the app never runs without a window
-        dispose();
+        gui.ConfirmCard.show(this, "Log Out?", "Are you sure you want to log out of the admin dashboard?", "Log Out", () -> {
+            onLogout.run(); // opens the login screen first so the app never runs without a window
+            dispose();
+        });
     }
 
     // ---------------------------------------------------------------- widgets
@@ -176,6 +176,9 @@ public class AdminDashboardFrame extends JFrame {
     /** Flat sidebar item with an optional icon, hover and "current section" highlight. */
     public static class NavButton extends JButton {
         public static final int ICON_SIZE = 20;
+        private static final Color ACTIVE_FILL = new Color(0x1C, 0x00, 0x06);   // darker than the maroon sidebar
+        private static final Color ACTIVE_EDGE = new Color(0xC9, 0xA8, 0x3A);   // gold, like rank 1
+        private static final Color ACTIVE_TEXT = new Color(0xF2, 0xD4, 0x7A);   // soft gold label
         public final Image icon;
         public boolean active = false;
 
@@ -206,8 +209,12 @@ public class AdminDashboardFrame extends JFrame {
 
             int w = getWidth(), h = getHeight();
             if (active) {
-                g2.setColor(Theme.MAROON_DEEP);
+                // clicked management: much darker than the sidebar, with a gold edge on the left
+                // (same idea as the rank 1 highlight)
+                g2.setColor(ACTIVE_FILL);
                 g2.fillRoundRect(0, 0, w, h, 12, 12);
+                g2.setColor(ACTIVE_EDGE);
+                g2.fillRoundRect(0, 6, 4, h - 12, 4, 4);
             } else if (getModel().isRollover()) {
                 g2.setColor(Theme.MAROON_DARK);
                 g2.fillRoundRect(0, 0, w, h, 12, 12);
@@ -218,8 +225,8 @@ public class AdminDashboardFrame extends JFrame {
                 g2.drawImage(icon, 14, (h - ICON_SIZE) / 2, null);
                 textX = 14 + ICON_SIZE + 10;
             }
-            g2.setColor(Theme.INK);
-            g2.setFont(getFont());
+            g2.setColor(active ? ACTIVE_TEXT : Theme.INK);
+            g2.setFont(active ? getFont().deriveFont(Font.BOLD) : getFont());
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(getText(), textX, (h - fm.getHeight()) / 2 + fm.getAscent());
             g2.dispose();

@@ -61,6 +61,7 @@ public class FanDashboardFrame extends JFrame {
         setSize(1120, 700);
         setMinimumSize(new Dimension(960, 620));
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);        // open maximized: fill the whole screen
         setLayout(new BorderLayout());
 
         content.setBackground(Theme.CREAM);
@@ -157,11 +158,10 @@ public class FanDashboardFrame extends JFrame {
     }
 
     private void logout() {
-        int choice = JOptionPane.showConfirmDialog(this, "Log out of the fan portal?", "Logout",
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (choice != JOptionPane.YES_OPTION) return;
-        new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.LOGOUT, "logged out");
-        onLogout.run(); // opens the login screen first so the app never runs without a window
-        dispose();
+        gui.ConfirmCard.show(this, "Log Out?", "Are you sure you want to log out of the fan portal?", "Log Out", () -> {
+            new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.LOGOUT, "logged out");
+            onLogout.run(); // opens the login screen first so the app never runs without a window
+            dispose();
+        });
     }
 }

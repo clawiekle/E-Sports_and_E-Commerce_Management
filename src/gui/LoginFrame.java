@@ -64,6 +64,7 @@ public class LoginFrame extends JFrame {
         setSize(960, 720);
         setMinimumSize(new Dimension(560, 690));
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);        // open maximized: fill the whole screen
 
         buildCard();
         background.add(card);

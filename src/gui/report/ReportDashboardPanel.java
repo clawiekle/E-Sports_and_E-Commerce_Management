@@ -50,6 +50,11 @@ public class ReportDashboardPanel extends JPanel {
     private final JComboBox<Tournament> cmbTournament = new JComboBox<>();
     private final JPanel bracketHolder = new JPanel(new BorderLayout());
     private boolean fillingTournaments = false;
+    private boolean highlightChampion = false;           // rank 1 gold once a champion exists
+    private JLabel lblChampion2, lblTotalMatches2, lblFormat2;   // KPI copies on the matches page
+    private JPanel matchListPanel;
+    private JTextField matchSearch;
+    private JPanel salesByTeamList, moversMiniList, stockMiniList;
 
     private JLabel lblBestSelling, lblTotalSales, lblRemainingStock, lblInvTotalRemaining, lblInvStockValue;
     private DefaultTableModel recentOrdersModel, topMoversModel, inventoryModel;
@@ -86,6 +91,7 @@ public class ReportDashboardPanel extends JPanel {
 
     /** Called when Reports is opened from the sidebar, so the figures are never stale. */
     public void refresh() {
+        cardLayout.show(container, VIEW_DASHBOARD);   // opening Reports always starts on the three cards
         loadTournamentData();
     }
 
@@ -119,11 +125,15 @@ public class ReportDashboardPanel extends JPanel {
             none.setForeground(TEXT_MUTED);
             bracketHolder.add(none, BorderLayout.CENTER);
         } else {
-            BracketDiagram diagram = new BracketDiagram(data.getBracket());
-            diagram.setBackground(CARD_GRAY);
-            JScrollPane scroll = new JScrollPane(diagram);
+            // compact report-style bracket, centred in the card
+            JPanel center = new JPanel(new GridBagLayout());
+            center.setOpaque(false);
+            center.add(new ReportBracketDiagram(data.getBracket()));
+            JScrollPane scroll = new JScrollPane(center);
             scroll.setBorder(null);
-            scroll.getViewport().setBackground(CARD_GRAY);
+            scroll.setOpaque(false);
+            scroll.getViewport().setOpaque(false);
+            scroll.getVerticalScrollBar().setUnitIncrement(16);
             bracketHolder.add(scroll, BorderLayout.CENTER);
         }
         bracketHolder.revalidate();
@@ -133,6 +143,12 @@ public class ReportDashboardPanel extends JPanel {
         lblTotalTeams.setText(String.valueOf(data.getTotalTeams()));
         lblTotalMatches.setText(String.valueOf(data.getTotalMatches()));
         lblFormat.setText(data.getTournamentFormat());
+        lblChampion2.setText(data.getChampion());
+        lblTotalMatches2.setText(String.valueOf(data.getTotalMatches()));
+        lblFormat2.setText(data.getTournamentFormat());
+        String champ = data.getChampion();
+        highlightChampion = champ != null && !champ.isEmpty() && !"—".equals(champ) && !"TBD".equalsIgnoreCase(champ)
+                && !"-".equals(champ);
 
         standingPreviewModel.setRowCount(0);
         standingFullModel.setRowCount(0);
@@ -146,6 +162,7 @@ public class ReportDashboardPanel extends JPanel {
         for (Object[] row : data.getMatchResults()) {
             matchResultsModel.addRow(row);
         }
+        rebuildMatchList();
     }
 
     public void loadMerchandiseData() {
@@ -153,8 +170,8 @@ public class ReportDashboardPanel extends JPanel {
         lblBestSelling.setText(data.getBestSellingItem());
         lblTotalSales.setText(String.format("P%.2f", data.getTotalSales()));
         lblRemainingStock.setText(data.getTotalAvailableUnits() + " / " + data.getTotalStartingUnits() + " in Stock");
-        lblInvTotalRemaining.setText("Total Remaining: " + data.getTotalAvailableUnits() + " items");
-        lblInvStockValue.setText(String.format("Stock Value: P%.2f", data.getTotalStockValue()));
+        lblInvTotalRemaining.setText(data.getTotalAvailableUnits() + " items");
+        lblInvStockValue.setText(String.format("P%,.2f", data.getTotalStockValue()));
 
         inventoryModel.setRowCount(0);
         for (Object[] row : data.getInventoryRows()) {
@@ -170,11 +187,12 @@ public class ReportDashboardPanel extends JPanel {
         for (Object[] row : data.getTopProductMovers()) {
             topMoversModel.addRow(row);
         }
+        fillMerchCards(data);
     }
 
     public void loadUserActivityData() {
         String range = (cmbTimeRange != null && cmbTimeRange.getSelectedItem() != null)
-                ? cmbTimeRange.getSelectedItem().toString() : "This Week";
+                ? cmbTimeRange.getSelectedItem().toString() : "Last 7 Days";
         String query = (txtActivitySearch != null) ? txtActivitySearch.getText() : "";
 
         UserActivityReport data = reportService.getUserActivityReport(range, query);
@@ -262,7 +280,9 @@ public class ReportDashboardPanel extends JPanel {
 
         String[] standingCols = {"#", "Team Name", "Wins", "Losses", "Matches Done"};
         standingPreviewModel = createReadOnlyModel(standingCols);
-        standingCard.add(wrapTable(standingPreviewModel, CARD_GRAY), BorderLayout.CENTER);
+        JScrollPane previewScroll = wrapTable(standingPreviewModel, CARD_GRAY);
+        goldFirstRow(tableOf(previewScroll));
+        standingCard.add(previewScroll, BorderLayout.CENTER);
         standingCard.add(createLinkLabel("View Full History →", VIEW_TOURNAMENT_STAND), BorderLayout.SOUTH);
 
         RoundedPanel matchCard = new RoundedPanel(18, CARD_GRAY);
@@ -322,13 +342,16 @@ public class ReportDashboardPanel extends JPanel {
         card.add(createCardTitle("Tournament Standing"), BorderLayout.NORTH);
 
         standingFullModel = createReadOnlyModel(new String[]{"#", "Team Name", "Wins", "Losses", "Matches Done"});
-        card.add(wrapTable(standingFullModel, CARD_GRAY), BorderLayout.CENTER);
+        JScrollPane fullScroll = wrapTable(standingFullModel, CARD_GRAY);
+        goldFirstRow(tableOf(fullScroll));
+        card.add(fullScroll, BorderLayout.CENTER);
 
         body.add(card, BorderLayout.CENTER);
         panel.add(body, BorderLayout.CENTER);
         return panel;
     }
 
+    /** All matches of the tournament: KPI cards, search, then one card per round (mockup layout). */
     private JPanel buildTournamentMatchesFull() {
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBackground(CREAM_BG);
@@ -338,32 +361,166 @@ public class ReportDashboardPanel extends JPanel {
         body.setOpaque(false);
         body.setBorder(new EmptyBorder(0, 25, 25, 25));
 
-        JTextField search = new JTextField();
-        search.setPreferredSize(new Dimension(0, 36));
-        search.setToolTipText("Search team or match...");
-        body.add(search, BorderLayout.NORTH);
+        lblChampion2 = new JLabel("—");
+        lblTotalMatches2 = new JLabel("0");
+        lblFormat2 = new JLabel("—");
+        JPanel kpi = new JPanel(new GridLayout(1, 3, 16, 0));
+        kpi.setOpaque(false);
+        kpi.setPreferredSize(new Dimension(0, 80));
+        kpi.add(createMaroonStatCard("Champion", lblChampion2, ""));
+        kpi.add(createMaroonStatCard("Total Matches", lblTotalMatches2, "Completed"));
+        kpi.add(createMaroonStatCard("Tournament Format", lblFormat2, "Best of 1"));
 
-        RoundedPanel card = new RoundedPanel(18, CARD_GRAY);
-        card.setLayout(new BorderLayout());
-        card.setBorder(new EmptyBorder(16, 18, 16, 18));
-        JScrollPane allMatches = wrapTable(matchResultsModel, Color.WHITE);
-        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(matchResultsModel);
-        ((JTable) allMatches.getViewport().getView()).setRowSorter(sorter);
-        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            private void apply() {
-                String q = search.getText().trim();
-                sorter.setRowFilter(q.isEmpty() ? null
-                        : RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(q)));
-            }
-            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { apply(); }
-            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { apply(); }
-            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { apply(); }
+        matchSearch = ReportWidgets.searchField("Search team or match...");
+        matchSearch.setPreferredSize(new Dimension(0, 36));
+        matchSearch.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { rebuildMatchList(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { rebuildMatchList(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { rebuildMatchList(); }
         });
-        card.add(allMatches, BorderLayout.CENTER);
-        body.add(card, BorderLayout.CENTER);
 
+        JPanel top = new JPanel(new BorderLayout(0, 14));
+        top.setOpaque(false);
+        top.add(kpi, BorderLayout.NORTH);
+        top.add(matchSearch, BorderLayout.SOUTH);
+
+        matchListPanel = new JPanel();
+        matchListPanel.setOpaque(false);
+        matchListPanel.setLayout(new BoxLayout(matchListPanel, BoxLayout.Y_AXIS));
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(matchListPanel, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(holder);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        body.add(top, BorderLayout.NORTH);
+        body.add(scroll, BorderLayout.CENTER);
         panel.add(body, BorderLayout.CENTER);
         return panel;
+    }
+
+    /** Groups the match rows {date, round, team1, score, team2, status} by round, final first. */
+    private void rebuildMatchList() {
+        if (matchListPanel == null) return;
+        matchListPanel.removeAll();
+        String q = matchSearch == null ? "" : matchSearch.getText().trim().toLowerCase();
+        java.util.LinkedHashMap<String, java.util.List<Object[]>> rounds = new java.util.LinkedHashMap<>();
+        for (int r = 0; r < matchResultsModel.getRowCount(); r++) {
+            Object[] row = new Object[6];
+            for (int c = 0; c < 6; c++) row[c] = matchResultsModel.getValueAt(r, c);
+            String hay = (row[1] + " " + row[2] + " " + row[4]).toLowerCase();
+            if (!q.isEmpty() && !hay.contains(q)) continue;
+            rounds.computeIfAbsent(String.valueOf(row[1]), k -> new java.util.ArrayList<>()).add(row);
+        }
+        java.util.List<String> order = new java.util.ArrayList<>(rounds.keySet());
+        java.util.Collections.reverse(order);   // Grand Final at the top, like the mockup
+        for (String round : order) {
+            matchListPanel.add(roundCard(round, rounds.get(round)));
+            matchListPanel.add(Box.createVerticalStrut(14));
+        }
+        if (order.isEmpty()) {
+            JLabel none = new JLabel(q.isEmpty() ? "No matches yet." : "No match found.");
+            none.setFont(new Font("Arial", Font.ITALIC, 13));
+            none.setForeground(TEXT_MUTED);
+            matchListPanel.add(none);
+        }
+        matchListPanel.revalidate();
+        matchListPanel.repaint();
+    }
+
+    private JComponent roundCard(String round, java.util.List<Object[]> rows) {
+        RoundedPanel card = new RoundedPanel(12, Color.WHITE).outlined(BORDER_LIGHT);
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBorder(new EmptyBorder(0, 0, 6, 0));
+        card.setAlignmentX(LEFT_ALIGNMENT);
+
+        String title = round;
+        if (title.equalsIgnoreCase("Final") || title.equalsIgnoreCase("Finals")) title = "Grand Final";
+        JPanel head = new JPanel(new BorderLayout()) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(CARD_GRAY);
+                g2.fillRoundRect(1, 1, getWidth() - 2, getHeight() + 10, 12, 12);
+                g2.dispose();
+            }
+        };
+        head.setOpaque(false);
+        head.setBorder(new EmptyBorder(9, 16, 9, 16));
+        JLabel t = new JLabel(title + " (BO1)");
+        t.setFont(new Font("Arial", Font.BOLD, 13));
+        JLabel d = new JLabel(String.valueOf(rows.get(0)[0]));
+        d.setFont(new Font("Arial", Font.PLAIN, 11));
+        d.setForeground(TEXT_MUTED);
+        head.add(t, BorderLayout.WEST);
+        head.add(d, BorderLayout.EAST);
+        head.setAlignmentX(LEFT_ALIGNMENT);
+        head.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        card.add(head);
+
+        for (Object[] r : rows) card.add(matchRow(r));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, card.getPreferredSize().height));
+        return card;
+    }
+
+    private JComponent matchRow(Object[] r) {
+        String t1 = String.valueOf(r[2]), t2 = String.valueOf(r[4]);
+        String score = r[3] == null ? "-" : String.valueOf(r[3]);
+        String status = String.valueOf(r[5]);
+        int s1 = -1, s2 = -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)\\s*[-:]\\s*(\\d+)").matcher(score);
+        if (m.find()) { s1 = Integer.parseInt(m.group(1)); s2 = Integer.parseInt(m.group(2)); }
+        boolean played = s1 >= 0 && s1 != s2;
+        String winner = !played ? null : (s1 > s2 ? t1 : t2);
+
+        JPanel row = new JPanel(new GridBagLayout());
+        row.setOpaque(false);
+        row.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xEC, 0xEA, 0xE5)), new EmptyBorder(8, 16, 8, 16)));
+        GridBagConstraints g = new GridBagConstraints();
+        g.gridy = 0;
+        g.insets = new Insets(0, 6, 0, 6);
+        g.anchor = GridBagConstraints.WEST;
+
+        JLabel a = new JLabel(t1);
+        a.setFont(new Font("Arial", t1.equals(winner) ? Font.BOLD : Font.PLAIN, 13));
+        a.setPreferredSize(new Dimension(130, 22));
+        JLabel sc = new JLabel(played ? s1 + "-" + s2 : "vs", SwingConstants.CENTER) {
+            @Override protected void paintComponent(Graphics gr) {
+                Graphics2D g2 = (Graphics2D) gr.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(CARD_DARK_GRAY);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
+                g2.dispose();
+                super.paintComponent(gr);
+            }
+        };
+        sc.setFont(new Font("Arial", Font.BOLD, 12));
+        sc.setPreferredSize(new Dimension(48, 22));
+        JLabel b = new JLabel(t2);
+        b.setFont(new Font("Arial", t2.equals(winner) ? Font.BOLD : Font.PLAIN, 13));
+        b.setPreferredSize(new Dimension(130, 22));
+        JLabel info = new JLabel(winner == null ? "Not played yet" : "Winner: " + winner);
+        info.setFont(new Font("Arial", Font.PLAIN, 11));
+        info.setForeground(TEXT_MUTED);
+
+        g.gridx = 0; row.add(a, g);
+        g.gridx = 1; row.add(sc, g);
+        g.gridx = 2; row.add(b, g);
+        g.gridx = 3; g.weightx = 1; row.add(info, g);
+        g.gridx = 4; g.weightx = 0; g.anchor = GridBagConstraints.EAST;
+        row.add(ReportWidgets.pill("COMPLETED".equalsIgnoreCase(status) ? "Match Completed" : capital(status)), g);
+        row.setAlignmentX(LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        return row;
+    }
+
+    private static String capital(String s) {
+        if (s == null || s.isEmpty()) return "";
+        return s.substring(0, 1).toUpperCase() + s.substring(1).toLowerCase();
     }
 
     private JPanel buildMerchandiseOverview() {
@@ -382,12 +539,16 @@ public class ReportDashboardPanel extends JPanel {
         RoundedPanel salesCard = new RoundedPanel(16, CARD_GRAY);
         salesCard.setLayout(new BorderLayout(0, 10));
         salesCard.setBorder(new EmptyBorder(16, 18, 16, 18));
-        salesCard.add(createCardTitle("Sales by Team"), BorderLayout.NORTH);
+        salesCard.add(createCardTitle("SALES BY TEAM"), BorderLayout.NORTH);
+        salesByTeamList = miniList();
+        salesCard.add(salesByTeamList, BorderLayout.CENTER);
 
         RoundedPanel moversCard = new RoundedPanel(16, CARD_GRAY);
         moversCard.setLayout(new BorderLayout(0, 10));
         moversCard.setBorder(new EmptyBorder(16, 18, 16, 18));
         moversCard.add(createCardTitle("TOP PRODUCT MOVERS"), BorderLayout.NORTH);
+        moversMiniList = miniList();
+        moversCard.add(moversMiniList, BorderLayout.CENTER);
         JButton btnViewAllMerch = createActionButton("VIEW ALL MERCH", BUTTON_BLUE, Color.WHITE);
         btnViewAllMerch.addActionListener(e -> cardLayout.show(container, VIEW_MERCH_MOVERS));
         moversCard.add(btnViewAllMerch, BorderLayout.SOUTH);
@@ -396,7 +557,9 @@ public class ReportDashboardPanel extends JPanel {
         invCard.setLayout(new BorderLayout(0, 10));
         invCard.setBorder(new EmptyBorder(16, 18, 16, 18));
         invCard.add(createCardTitle("INVENTORY & STOCKS"), BorderLayout.NORTH);
-        JButton btnRestock = createActionButton("RESTOCK ALERT", MAROON_BG, Color.WHITE);
+        stockMiniList = miniList();
+        invCard.add(stockMiniList, BorderLayout.CENTER);
+        JButton btnRestock = createActionButton("VIEW STOCKS", MAROON_BG, Color.WHITE);
         btnRestock.addActionListener(e -> cardLayout.show(container, VIEW_MERCH_INVENTORY));
         invCard.add(btnRestock, BorderLayout.SOUTH);
 
@@ -412,7 +575,9 @@ public class ReportDashboardPanel extends JPanel {
         recentOrdersModel = createReadOnlyModel(new String[]{
                 "ORDER ID", "DATE & TIME", "CUSTOMER USERNAME", "ITEMS ORDERED", "TOTAL AMOUNT", "ORDER STATUS"
         });
-        ordersCard.add(wrapTable(recentOrdersModel, Color.WHITE), BorderLayout.CENTER);
+        JScrollPane ordersScroll = wrapTable(recentOrdersModel, Color.WHITE);
+        pills(ordersScroll, 5);
+        ordersCard.add(ordersScroll, BorderLayout.CENTER);
 
         body.add(topRow, BorderLayout.NORTH);
         body.add(ordersCard, BorderLayout.CENTER);
@@ -449,7 +614,9 @@ public class ReportDashboardPanel extends JPanel {
         topMoversModel = createReadOnlyModel(new String[]{
                 "RANK", "PRODUCT", "CATEGORY", "UNIT PRICE", "UNIT SOLD", "TOTAL REVENUE"
         });
-        tableCard.add(wrapTable(topMoversModel, Color.WHITE), BorderLayout.CENTER);
+        JScrollPane moversScroll = wrapTable(topMoversModel, Color.WHITE);
+        pills(moversScroll, 2);
+        tableCard.add(moversScroll, BorderLayout.CENTER);
 
         body.add(kpiRow, BorderLayout.NORTH);
         body.add(tableCard, BorderLayout.CENTER);
@@ -474,16 +641,17 @@ public class ReportDashboardPanel extends JPanel {
         inventoryModel = createReadOnlyModel(new String[]{
                 "ITEM & TEAM", "CATEGORY", "UNIT PRICE", "STARTING STOCK", "SOLD TODAY", "REMAINING STOCK", "STATUS"
         });
-        card.add(wrapTable(inventoryModel, Color.WHITE), BorderLayout.CENTER);
+        JScrollPane invScroll = wrapTable(inventoryModel, Color.WHITE);
+        pills(invScroll, 1, 6);
+        card.add(invScroll, BorderLayout.CENTER);
 
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 24, 0));
+        // footer: two summary boxes instead of plain text
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
         footer.setOpaque(false);
-        lblInvTotalRemaining = new JLabel("Total Remaining: 0 items");
-        lblInvStockValue = new JLabel("Stock Value: P0.00");
-        lblInvTotalRemaining.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        lblInvStockValue.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        footer.add(lblInvTotalRemaining);
-        footer.add(lblInvStockValue);
+        lblInvTotalRemaining = new JLabel("0 items");
+        lblInvStockValue = new JLabel("P0.00");
+        footer.add(summaryBox("TOTAL REMAINING", lblInvTotalRemaining, Color.WHITE, MAROON_BG));
+        footer.add(summaryBox("STOCK VALUE", lblInvStockValue, MAROON_BG, Color.WHITE));
         card.add(footer, BorderLayout.SOUTH);
 
         body.add(card, BorderLayout.CENTER);
@@ -568,8 +736,8 @@ public class ReportDashboardPanel extends JPanel {
         JLabel lblRange = new JLabel("Time Range");
         lblRange.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         lblRange.setForeground(TEXT_MUTED);
-        cmbTimeRange = new JComboBox<>(new String[]{"Today", "This Week", "This Month", "All Time"});
-        cmbTimeRange.setSelectedItem("This Week");
+        cmbTimeRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
+        cmbTimeRange.setSelectedItem("Last 7 Days");
         cmbTimeRange.setPreferredSize(new Dimension(220, 34));
         cmbTimeRange.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         cmbTimeRange.addActionListener(e -> loadUserActivityData());
@@ -579,14 +747,11 @@ public class ReportDashboardPanel extends JPanel {
         JPanel rightFilter = new JPanel(new BorderLayout(8, 0));
         rightFilter.setOpaque(false);
         rightFilter.setBorder(new EmptyBorder(18, 0, 0, 0));
-        txtActivitySearch = new JTextField();
+        txtActivitySearch = ReportWidgets.searchField("Search by user, item, or reference...");
         txtActivitySearch.setPreferredSize(new Dimension(0, 34));
-        txtActivitySearch.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        txtActivitySearch.setToolTipText("Search by user, item, or reference...");
         txtActivitySearch.addActionListener(e -> loadUserActivityData());
 
-        JButton btnRefresh = createActionButton("Filter", CARD_GRAY, TEXT_DARK);
-        btnRefresh.setPreferredSize(new Dimension(80, 34));
+        JButton btnRefresh = ReportWidgets.filterButton();   // funnel icon instead of the word "Filter"
         btnRefresh.addActionListener(e -> loadUserActivityData());
 
         rightFilter.add(txtActivitySearch, BorderLayout.CENTER);
@@ -603,6 +768,7 @@ public class ReportDashboardPanel extends JPanel {
 
         recentActivityModel = createReadOnlyModel(new String[]{"Time", "User", "Activity", "Details", "Type"});
         JScrollPane scroll = wrapTable(recentActivityModel, Color.WHITE);
+        pills(scroll, 4);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
         tableSection.add(scroll, BorderLayout.CENTER);
 
@@ -624,7 +790,13 @@ public class ReportDashboardPanel extends JPanel {
         card.add(title, BorderLayout.NORTH);
 
         fansModel = createReadOnlyModel(new String[]{"Fans Profile", "Team Affinity", "Recent Purchase", "Status"});
-        card.add(wrapTable(fansModel, Color.WHITE), BorderLayout.CENTER);
+        JScrollPane fansScroll = wrapTable(fansModel, Color.WHITE);
+        JTable fansTable = tableOf(fansScroll);
+        fansTable.setRowHeight(46);
+        fansTable.getColumnModel().getColumn(0).setCellRenderer(new ReportWidgets.FanProfileRenderer());
+        fansTable.getColumnModel().getColumn(0).setPreferredWidth(230);
+        pills(fansScroll, 1, 3);
+        card.add(fansScroll, BorderLayout.CENTER);
         return card;
     }
 
@@ -640,6 +812,7 @@ public class ReportDashboardPanel extends JPanel {
                 "Transaction ID", "Fan Profile", "Type", "Payment", "Details/Items", "Amount", "Status"
         });
         JScrollPane scroll = wrapTable(transactionsModel, Color.WHITE);
+        pills(scroll, 2, 6);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
@@ -654,9 +827,10 @@ public class ReportDashboardPanel extends JPanel {
         panel.add(title, BorderLayout.NORTH);
 
         merchPurchasesModel = createReadOnlyModel(new String[]{
-                "ORDER ID", "Fan Profile", "Item Details", "Pickup/Delivery", "Amount", "Status"
+                "ORDER ID", "Fan Profile", "Item Details", "Delivery Address", "Amount", "Status"
         });
         JScrollPane scroll = wrapTable(merchPurchasesModel, Color.WHITE);
+        pills(scroll, 5);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
@@ -675,14 +849,31 @@ public class ReportDashboardPanel extends JPanel {
         left.setOpaque(false);
 
         if (backTarget != null) {
-            JButton backBtn = new JButton("<");
-            backBtn.setFont(new Font("SansSerif", Font.BOLD, 16));
-            backBtn.setBackground(CARD_GRAY);
+            JButton backBtn = new JButton() {   // grey "<" button, same as the other managements
+                @Override protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(getModel().isRollover() ? new Color(0xC4, 0xC3, 0xBE) : CARD_GRAY);
+                    g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
+                    g2.setColor(new Color(0x55, 0x55, 0x55));
+                    g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    int cx = getWidth() / 2, cy = getHeight() / 2;
+                    g2.drawLine(cx + 3, cy - 7, cx - 3, cy);
+                    g2.drawLine(cx - 3, cy, cx + 3, cy + 7);
+                    g2.dispose();
+                }
+            };
+            backBtn.setPreferredSize(new Dimension(40, 36));
+            backBtn.setContentAreaFilled(false);
+            backBtn.setBorderPainted(false);
             backBtn.setFocusPainted(false);
-            backBtn.setPreferredSize(new Dimension(36, 36));
-            backBtn.setMargin(new Insets(0, 0, 0, 0));   // otherwise "<" is cut to "..."
+            backBtn.setRolloverEnabled(true);
+            backBtn.setToolTipText("Back");
             backBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            backBtn.addActionListener(e -> cardLayout.show(container, backTarget));
+            backBtn.addActionListener(e -> {
+                cardLayout.show(container, backTarget);
+                if (VIEW_MERCH.equals(backTarget)) loadMerchandiseData();
+            });
             left.add(backBtn);
         }
 
@@ -707,16 +898,11 @@ public class ReportDashboardPanel extends JPanel {
         lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
         lblTitle.setForeground(Theme.MAROON);
 
-        // fixed-width HTML label: it always wraps and always paints (JTextPane was hidden by the look and feel)
-        String plain = descHtml.replaceAll("<[^>]*>", "").trim();
-        JLabel lblDesc = new JLabel("<html><div style='text-align:center;width:200px;'>" + plain + "</div></html>",
-                SwingConstants.CENTER);
-        lblDesc.setFont(Theme.BASE.deriveFont(14f));
-        lblDesc.setForeground(Theme.TEXT_MUTED);
-        lblDesc.setVerticalAlignment(SwingConstants.TOP);
-        JPanel descWrap = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        descWrap.setOpaque(false);
-        descWrap.add(lblDesc);
+        // the description measures and wraps its own lines to the card's real width when painted,
+        // so no word or line is ever cut off, whatever the window size or screen scaling
+        String plain = descHtml.replaceAll("<br\\s*/?>", " ").replaceAll("<[^>]*>", "")
+                .replaceAll("\\s+", " ").trim();
+        JComponent descWrap = new WrappedText(plain, new Font("Arial", Font.PLAIN, 14), Theme.TEXT_MUTED);
 
         JButton btn = new Theme.Btn("View All", Theme.MAROON, Theme.INK);
         btn.setPreferredSize(new Dimension(0, 40));
@@ -801,6 +987,169 @@ public class ReportDashboardPanel extends JPanel {
         return link;
     }
 
+    private static JTable tableOf(JScrollPane scroll) {
+        return (JTable) scroll.getViewport().getView();
+    }
+
+    /** Draws the given columns as colour-coded pills. */
+    private static void pills(JScrollPane scroll, int... cols) {
+        JTable t = tableOf(scroll);
+        for (int c : cols) t.getColumnModel().getColumn(c).setCellRenderer(new ReportWidgets.PillRenderer());
+    }
+
+    /** Rank 1 in gold with a gold left edge (same as the fan portal's Rankings) once there is a champion. */
+    private void goldFirstRow(JTable table) {
+        final Color goldRow = new Color(0xE3, 0xDB, 0xA8);
+        final Color goldEdge = new Color(0xC9, 0xA8, 0x3A);
+        DefaultTableCellRenderer r = new DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
+                                                                     boolean focus, int row, int col) {
+                super.getTableCellRendererComponent(t, v, sel, false, row, col);
+                boolean gold = highlightChampion && row == 0;
+                setOpaque(gold);
+                setBackground(goldRow);
+                setForeground(Color.BLACK);
+                setFont(new Font("Arial", gold ? Font.BOLD : Font.PLAIN, 12));
+                setHorizontalAlignment(CENTER);
+                setBorder(gold && col == 0 ? BorderFactory.createMatteBorder(0, 4, 0, 0, goldEdge)
+                        : new EmptyBorder(0, 4, 0, 4));
+                return this;
+            }
+        };
+        for (int i = 0; i < table.getColumnCount(); i++) table.getColumnModel().getColumn(i).setCellRenderer(r);
+    }
+
+    private static JPanel miniList() {
+        JPanel p = new JPanel();
+        p.setOpaque(false);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        return p;
+    }
+
+    /** Fills the three small cards on the merchandise overview. */
+    private void fillMerchCards(MerchandiseReport data) {
+        // sales by team: name, amount, and a bar sized against the best team
+        salesByTeamList.removeAll();
+        double max = 0;
+        for (Object[] r : data.getSalesByTeam()) max = Math.max(max, ((Number) r[1]).doubleValue());
+        int shown = 0;
+        for (Object[] r : data.getSalesByTeam()) {
+            if (shown++ == 4) break;
+            double v = ((Number) r[1]).doubleValue();
+            salesByTeamList.add(barRow(String.valueOf(r[0]), String.format("P%,.2f", v), max <= 0 ? 0 : v / max));
+            salesByTeamList.add(Box.createVerticalStrut(8));
+        }
+        if (shown == 0) salesByTeamList.add(mutedLine("No sales yet."));
+
+        // top movers: the three best sellers
+        moversMiniList.removeAll();
+        shown = 0;
+        for (Object[] r : data.getTopProductMovers()) {
+            if (shown++ == 3) break;
+            moversMiniList.add(miniRow("#" + r[0] + "  " + r[1], r[4] + " sold", null));
+        }
+        if (shown == 0) moversMiniList.add(mutedLine("No orders yet."));
+
+        // inventory: the products closest to running out
+        stockMiniList.removeAll();
+        java.util.List<Object[]> inv = new java.util.ArrayList<>(data.getInventoryRows());
+        inv.sort((x, y) -> Integer.compare(leftOf(x[5]), leftOf(y[5])));
+        shown = 0;
+        for (Object[] r : inv) {
+            if (shown++ == 3) break;
+            String name = String.valueOf(r[0]);
+            if (name.contains(" (")) name = name.substring(0, name.indexOf(" ("));
+            stockMiniList.add(miniRow(name, String.valueOf(r[5]), String.valueOf(r[6])));
+        }
+        if (shown == 0) stockMiniList.add(mutedLine("No products yet."));
+
+        for (JPanel p : new JPanel[]{salesByTeamList, moversMiniList, stockMiniList}) { p.revalidate(); p.repaint(); }
+    }
+
+    private static int leftOf(Object v) {
+        try { return Integer.parseInt(String.valueOf(v).replaceAll("\\D.*", "")); } catch (Exception e) { return 0; }
+    }
+
+    private static JComponent barRow(String team, String amount, double ratio) {
+        JPanel row = new JPanel(new BorderLayout(0, 3));
+        row.setOpaque(false);
+        row.setAlignmentX(LEFT_ALIGNMENT);
+        JLabel n = new JLabel(team);
+        n.setFont(new Font("Arial", Font.BOLD, 11));
+        JLabel a = new JLabel(amount);
+        a.setFont(new Font("Arial", Font.PLAIN, 11));
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(n, BorderLayout.WEST);
+        top.add(a, BorderLayout.EAST);
+        JComponent bar = new JComponent() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(0xD0, 0xCE, 0xC9));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+                g2.setColor(new Color(0xB0, 0x1E, 0x36));
+                g2.fillRoundRect(0, 0, Math.max(getHeight(), (int) (getWidth() * ratio)), getHeight(), getHeight(), getHeight());
+                g2.dispose();
+            }
+        };
+        bar.setPreferredSize(new Dimension(10, 8));
+        row.add(top, BorderLayout.NORTH);
+        row.add(bar, BorderLayout.CENTER);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        return row;
+    }
+
+    private static JComponent miniRow(String left, String right, String pillText) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setOpaque(true);
+        row.setBackground(Color.WHITE);
+        row.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_LIGHT), new EmptyBorder(6, 10, 6, 10)));
+        JLabel l = new JLabel(left);
+        l.setFont(new Font("Arial", Font.BOLD, 11));
+        JLabel r = new JLabel(right);
+        r.setFont(new Font("Arial", Font.PLAIN, 11));
+        r.setForeground(TEXT_MUTED);
+        JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        east.setOpaque(false);
+        east.add(r);
+        if (pillText != null) east.add(ReportWidgets.pill(pillText));
+        row.add(l, BorderLayout.CENTER);
+        row.add(east, BorderLayout.EAST);
+        row.setAlignmentX(LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.setBorder(new EmptyBorder(0, 0, 6, 0));
+        wrap.add(row);
+        wrap.setAlignmentX(LEFT_ALIGNMENT);
+        wrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        return wrap;
+    }
+
+    private static JLabel mutedLine(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(new Font("Arial", Font.ITALIC, 12));
+        l.setForeground(TEXT_MUTED);
+        return l;
+    }
+
+    /** Rounded box with a small caption and a big value (inventory footer). */
+    private static JComponent summaryBox(String caption, JLabel value, Color bg, Color fg) {
+        RoundedPanel box = new RoundedPanel(10, bg).outlined(MAROON_BG);
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setBorder(new EmptyBorder(8, 16, 8, 16));
+        JLabel c = new JLabel(caption);
+        c.setFont(new Font("Arial", Font.BOLD, 10));
+        c.setForeground(fg == Color.WHITE ? new Color(0xE8, 0xD8, 0xD8) : TEXT_MUTED);
+        value.setFont(new Font("Arial", Font.BOLD, 16));
+        value.setForeground(fg);
+        box.add(c);
+        box.add(value);
+        return box;
+    }
+
     private DefaultTableModel createReadOnlyModel(String[] cols) {
         return new DefaultTableModel(cols, 0) {
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -810,8 +1159,8 @@ public class ReportDashboardPanel extends JPanel {
     private JScrollPane wrapTable(DefaultTableModel model, Color viewportBg) {
         JTable table = new JTable(model);
         table.setRowHeight(32);
-        table.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        table.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 11));
+        table.setFont(new Font("Arial", Font.PLAIN, 12));
+        table.getTableHeader().setFont(new Font("Arial", Font.BOLD, 11));
         table.getTableHeader().setBackground(CARD_DARK_GRAY);
         table.getTableHeader().setReorderingAllowed(false);   // headings cannot be dragged around
         table.getTableHeader().setResizingAllowed(false);
@@ -874,6 +1223,56 @@ public class ReportDashboardPanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(bgColor);
             g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, radius, radius);
+            g2.dispose();
+        }
+    }
+
+    /** Centred multi-line text that wraps word by word to its current width (never clipped). */
+    private static class WrappedText extends JComponent {
+        private final String text;
+
+        WrappedText(String text, Font font, Color color) {
+            this.text = text;
+            setFont(font);
+            setForeground(color);
+        }
+
+        private java.util.List<String> lines(FontMetrics fm, int width) {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            StringBuilder line = new StringBuilder();
+            for (String word : text.split(" ")) {
+                String next = line.length() == 0 ? word : line + " " + word;
+                if (fm.stringWidth(next) <= width || line.length() == 0) {
+                    line.setLength(0);
+                    line.append(next);
+                } else {
+                    out.add(line.toString());
+                    line.setLength(0);
+                    line.append(word);
+                }
+            }
+            if (line.length() > 0) out.add(line.toString());
+            return out;
+        }
+
+        @Override public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(getFont());
+            int w = getWidth() > 0 ? getWidth() : 220;
+            int n = lines(fm, w).size();
+            return new Dimension(w, n * (fm.getHeight() + 4));
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setFont(getFont());
+            g2.setColor(getForeground());
+            FontMetrics fm = g2.getFontMetrics();
+            int y = fm.getAscent();
+            for (String line : lines(fm, getWidth())) {
+                g2.drawString(line, (getWidth() - fm.stringWidth(line)) / 2, y);
+                y += fm.getHeight() + 4;
+            }
             g2.dispose();
         }
     }

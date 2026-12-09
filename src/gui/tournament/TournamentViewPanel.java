@@ -516,26 +516,17 @@ public class TournamentViewPanel extends JPanel {
         }
     }
 
-    /** Small color-coded status badge (same colors as the Status column of the list). */
-    private static class Badge extends JLabel {
-        private final Color color;
+    /** Small color-coded status badge: the shared StatusPill. */
+    private static class Badge extends JComponent {
+        private final String text;
 
         Badge(String text) {
-            super(text, SwingConstants.CENTER);
-            this.color = StatusCellRenderer.colorFor(text);
-            setOpaque(false);
-            setForeground(Color.WHITE);
-            setFont(new Font("Segoe UI", Font.BOLD, 11));
-            setPreferredSize(new Dimension(84, 22));
+            this.text = text;
+            setPreferredSize(gui.StatusPill.label(text).getPreferredSize());
         }
 
         @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(color);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-            g2.dispose();
-            super.paintComponent(g);
+            gui.StatusPill.paint(g, text, getWidth(), getHeight());
         }
     }
 }
