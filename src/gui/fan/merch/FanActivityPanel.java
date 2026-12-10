@@ -1,7 +1,7 @@
 package gui.fan.merch;
 
-import dao.ActivityDAO;
-import dao.UserDAO;
+import database.ActivityDAO;
+import database.UserDAO;
 import dsa.SinglyLinkedList;
 import gui.Theme;
 import gui.merch.ProfileBadge;
@@ -518,7 +518,7 @@ public class FanActivityPanel extends JPanel {
 
     // ---- purchases: picture | team, product (xN), price | order no + date | Completed
     private void fillPurchases(JPanel rows, String frame) throws SQLException {
-        java.util.List<Object[]> items = new dao.merchandise.OrderDAO().itemsForUser(fan.getUserId());
+        java.util.List<Object[]> items = new database.merchandise.OrderDAO().itemsForUser(fan.getUserId());
         for (Object[] it : items) {
             java.time.LocalDateTime at = (java.time.LocalDateTime) it[1];
             if (!inTimeframe(at, frame)) continue;

@@ -3,8 +3,8 @@ package gui.fan.merch;
 import gui.Theme;
 import gui.merch.Money;
 import model.merch.*;
-import service.merch.OrderResult;
-import service.merch.OrderService;
+import protocol.merch.OrderResult;
+import protocol.merch.OrderService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

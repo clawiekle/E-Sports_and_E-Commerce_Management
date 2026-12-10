@@ -3,7 +3,7 @@ package gui.merch.panel;
 import dsa.SinglyLinkedList;
 import gui.merch.*;
 import model.merch.*;
-import service.merch.*;
+import protocol.merch.*;
 import gui.Theme;
 import model.Team;
 
@@ -117,7 +117,7 @@ public class MerchandiseFormPanel extends JPanel {
         c.weightx = 1;
         c.insets = new Insets(0, 0, 16, 28);
 
-        String[] labels = {"Team", "Category", "Product Name", "Price", "Stock"};
+        String[] labels = {"Team", "Category", "Product Name", "Price (₱)", "Stock"};
         JComponent[] fields = {styleCombo(teamBox), styleCombo(categoryBox), style(nameField),
                 style(priceField), style(stockField)};
         for (int i = 0; i < labels.length; i++) {
@@ -222,6 +222,14 @@ public class MerchandiseFormPanel extends JPanel {
             teamBox.addItem(TEAM_HINT);
             SinglyLinkedList teams = service.getTeams();
             for (int i = 0; i < teams.size(); i++) teamBox.addItem(teams.get(i));
+            // editing a product whose team is Inactive: keep that team in the list (new products stay blocked)
+            if (existing != null) {
+                boolean listed = false;
+                for (int i = 0; i < teams.size(); i++) {
+                    if (((Team) teams.get(i)).getTeamID() == existing.getTeamID()) listed = true;
+                }
+                if (!listed) teamBox.addItem(new Team(existing.getTeamID(), existing.getTeamName(), "", 0, ""));
+            }
 
             categoryBox.addItem(CATEGORY_HINT);
             SinglyLinkedList categories = service.getCategories();

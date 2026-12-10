@@ -1,6 +1,5 @@
 package gui.fan.merch;
 
-import gui.PlaceholderPanel;
 import gui.Theme;
 import gui.fan.FanDashboardPanel;
 import gui.fan.TokenRewardOverlay;
@@ -159,7 +158,7 @@ public class FanDashboardFrame extends JFrame {
 
     private void logout() {
         gui.ConfirmCard.show(this, "Log Out?", "Are you sure you want to log out of the fan portal?", "Log Out", () -> {
-            new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.LOGOUT, "logged out");
+            new database.ActivityDAO().logUserQuietly(fan, database.ActivityDAO.LOGOUT, "logged out");
             onLogout.run(); // opens the login screen first so the app never runs without a window
             dispose();
         });

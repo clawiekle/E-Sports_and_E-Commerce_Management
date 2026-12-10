@@ -4,7 +4,7 @@ import dsa.SinglyLinkedList;
 import gui.Theme;
 import model.Game;
 import model.Tournament;
-import service.TournamentService;
+import protocol.TournamentService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -20,7 +20,6 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Locale;
-import java.util.function.Consumer;
 
 public class TournamentFormPanel extends JPanel {
 

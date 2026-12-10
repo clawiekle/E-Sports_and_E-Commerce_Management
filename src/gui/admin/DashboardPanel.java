@@ -1,8 +1,7 @@
 package gui.admin;
 
-import dsa.SinglyLinkedList;
 import gui.Theme;
-import service.DashboardService;
+import protocol.DashboardService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

@@ -1,6 +1,6 @@
 package gui.team;
 
-import dao.DatabaseConnection;
+import database.DatabaseConnection;
 import gui.Theme;
 import model.Team;
 

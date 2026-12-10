@@ -216,6 +216,14 @@ public final class ConfirmCard extends JComponent {
         body.add(Box.createVerticalStrut(6));
         body.add(m);
         if (extra != null) {
+            // the card lives on the glass pane, which is drawn above normal (lightweight) popups,
+            // so a dropdown inside it must open its list in its own window to be visible
+            if (extra instanceof JComboBox) {
+                JComboBox<?> box = (JComboBox<?>) extra;
+                box.setLightWeightPopupEnabled(false);
+                box.setMaximumRowCount(8);
+                styleDropdown(box);
+            }
             extra.setAlignmentX(Component.CENTER_ALIGNMENT);
             Dimension d = extra.getPreferredSize();
             extra.setPreferredSize(new Dimension(Math.max(260, d.width), Math.max(34, d.height)));
@@ -229,6 +237,21 @@ public final class ConfirmCard extends JComponent {
         card.add(top, BorderLayout.NORTH);
         card.add(body, BorderLayout.CENTER);
         return card;
+    }
+
+    /** Readable rows in the dropdown list: black on white, the highlighted row white on maroon. */
+    @SuppressWarnings("unchecked")
+    private static void styleDropdown(JComboBox<?> box) {
+        final javax.swing.ListCellRenderer<Object> base = (javax.swing.ListCellRenderer<Object>) box.getRenderer();
+        ((JComboBox<Object>) box).setRenderer((list, value, index, selected, focus) -> {
+            Component c = base.getListCellRendererComponent(list, value, index, selected, focus);
+            if (c instanceof JComponent) ((JComponent) c).setOpaque(true);
+            if (index >= 0) {
+                c.setBackground(selected ? Theme.MAROON : Color.WHITE);
+                c.setForeground(selected ? Color.WHITE : Color.BLACK);
+            }
+            return c;
+        });
     }
 
     /** Rounded button: grey Cancel or maroon confirm, like the form buttons. */

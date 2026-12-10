@@ -6,7 +6,7 @@ import gui.merch.*;
 import model.Team;
 import model.merch.Merchandise;
 import model.merch.TeamSummary;
-import service.merch.MerchandiseService;
+import protocol.merch.MerchandiseService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -131,8 +131,21 @@ public class MerchandisePanel extends JPanel {
         // when the last product of the team is deleted there is nothing left to show -> back to the list
         setOtherCard(new MerchandiseTeamPanel(service, team, this::showList,
                 product -> showForm(product, team),   // edit icon
-                () -> showForm(null, team),           // "+ Add Product" on the team screen
+                () -> addProduct(team),                // "+ Add Product" on the team screen
                 this::showList));
+    }
+
+    /** New products can only be added to Active teams. */
+    private void addProduct(Team team) {
+        try {
+            database.TeamManagementDAO.TeamData data = new database.TeamManagementDAO().getById(team.getTeamID());
+            if (data != null && "Inactive".equalsIgnoreCase(data.status)) {
+                CenterNotice.show(this, "\"" + team.getTeamName() + "\" is Inactive. "
+                        + "Set it to Active in Team Management to add new products.");
+                return;
+            }
+        } catch (SQLException ignored) { }
+        showForm(null, team);
     }
 
     private void showForm(Merchandise existing) {

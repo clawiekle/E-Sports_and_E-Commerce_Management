@@ -7,7 +7,7 @@ import gui.merch.SearchBox;
 import model.Fan;
 import model.Team;
 import model.Tournament;
-import service.TournamentService;
+import protocol.TournamentService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

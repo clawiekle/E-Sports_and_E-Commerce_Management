@@ -71,14 +71,14 @@ public class FanDashboardPanel extends JPanel {
     /** Reloads every number from the database (called whenever the dashboard is opened). */
     public void refresh() {
         try {
-            fan.setTokens(new dao.UserDAO().getTokens(fan.getUserId()));
+            fan.setTokens(new database.UserDAO().getTokens(fan.getUserId()));
         } catch (SQLException ignored) {
             // keep the balance already in memory
         }
         tokensValue.setText(String.valueOf(fan.getTokens()));
 
         try {
-            dao.FanSupportDAO dao = new dao.FanSupportDAO();
+            database.FanSupportDAO dao = new database.FanSupportDAO();
             // Merch Ordered: number of items bought, and in how many orders
             int[] o = dao.orderTotals(fan.getUserId());
             merchValue.setText(o[1] == 0 ? "--" : String.valueOf(o[1]));

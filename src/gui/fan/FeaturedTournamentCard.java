@@ -3,7 +3,7 @@ package gui.fan;
 import dsa.SinglyLinkedList;
 import gui.Theme;
 import model.Tournament;
-import service.TournamentService;
+import protocol.TournamentService;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;

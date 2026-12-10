@@ -1,6 +1,6 @@
 package gui.team;
 
-import dao.TeamManagementDAO;
+import database.TeamManagementDAO;
 import javax.swing.table.AbstractTableModel;
 import java.util.ArrayList;
 import java.util.List;

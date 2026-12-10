@@ -1,8 +1,8 @@
 package gui;
 
 import model.User;
-import service.AuthService;
-import service.LoginResult;
+import protocol.AuthService;
+import protocol.LoginResult;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -10,6 +10,7 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.ConvolveOp;
@@ -34,7 +35,7 @@ public class LoginFrame extends JFrame {
     private final Consumer<User> onRegistered;
 
     // the background must be declared before the card, because the card uses it
-    private final Backdrop background = new Backdrop("/image/login_bg.png");
+    private final Backdrop background = new Backdrop("/image/log_bg.png");
     private final GlassPanel card = new GlassPanel(background);
     private final JLabel logo = new JLabel("", SwingConstants.CENTER);
     private final JLabel title = new JLabel("WELCOME", SwingConstants.CENTER);
@@ -289,10 +290,16 @@ public class LoginFrame extends JFrame {
 
     // ------------------------------------------------------- custom widgets
 
-    /** Sharp full-window background image. Also keeps a blurred copy for the glass card. */
+    /**
+     * Full-window background: the gaming-room photo with a light dark wash and darker edges,
+     * plus a blurred copy that the glass card shows behind itself.
+     */
     private static class Backdrop extends JPanel {
+
         private final BufferedImage sharp;
-        private final BufferedImage blurred;
+        private final BufferedImage blurred;   // kept for compatibility; the card now uses blurredFull
+        private BufferedImage composed;        // photo + wash at the current size
+        private BufferedImage blurredFull;     // blurred copy of composed, for the glass card
 
         Backdrop(String resourcePath) {
             setLayout(new GridBagLayout());
@@ -338,16 +345,53 @@ public class LoginFrame extends JFrame {
 
         BufferedImage getBlurred() { return blurred; }
 
-        @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
+        /** Builds the finished background for the current size (only when the size changes). */
+        private void compose() {
+            int w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
+            if (composed != null && composed.getWidth() == w && composed.getHeight() == h) return;
+            composed = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g2 = composed.createGraphics();
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            if (sharp == null) {
-                g2.setColor(getBackground());
-                g2.fillRect(0, 0, getWidth(), getHeight());
-            } else {
-                drawCover(g2, sharp);
-            }
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            // 1) dark base, then the gaming-room photo at full strength
+            g2.setColor(new Color(12, 10, 18));
+            g2.fillRect(0, 0, w, h);
+            if (sharp != null) drawCover(g2, sharp);
+
+            // 2) light dark wash so the card and text stay readable
+            g2.setColor(new Color(0, 0, 0, 130));
+            g2.fillRect(0, 0, w, h);
+
+            // 3) darker edges so the centre stands out
+            g2.setPaint(new RadialGradientPaint(new Point2D.Float(w / 2f, h / 2f), Math.max(w, h) * 0.75f,
+                    new float[]{0.5f, 1f}, new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 190)}));
+            g2.fillRect(0, 0, w, h);
             g2.dispose();
+
+            blurredFull = blurFull(composed);
+        }
+
+        /** Blurred copy of the finished background, same size. */
+        private static BufferedImage blurFull(BufferedImage src) {
+            BufferedImage small = blur(src);
+            BufferedImage out = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.drawImage(small, 0, 0, src.getWidth(), src.getHeight(), null);
+            g.dispose();
+            return out;
+        }
+
+        /** Paints the blurred background (used by the glass card, already translated to the backdrop). */
+        void drawBlurred(Graphics2D g2) {
+            compose();
+            g2.drawImage(blurredFull, 0, 0, null);
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            compose();
+            g.drawImage(composed, 0, 0, null);
         }
     }
 
@@ -369,28 +413,28 @@ public class LoginFrame extends JFrame {
             Shape shape = new RoundRectangle2D.Float(1, 1, w - 3, h - 3, 44, 44);
 
             // blurred copy of the background, lined up with where the card sits
-            if (backdrop.getBlurred() != null) {
+            {
                 Point p = SwingUtilities.convertPoint(this, 0, 0, backdrop);
                 Graphics2D clipped = (Graphics2D) g2.create();
                 clipped.setClip(shape);
                 clipped.translate(-p.x, -p.y);
-                backdrop.drawCover(clipped, backdrop.getBlurred());
+                backdrop.drawBlurred(clipped);   // blurred background behind the glass
                 clipped.dispose();
             }
 
-            // dark grey-blue glass tint
-            g2.setColor(new Color(45, 50, 68, 150));
+            // dark glass tint
+            g2.setColor(new Color(255, 255, 255, 30));   // light frosted glass tint
             g2.fill(shape);
 
             // faint light at the top
             g2.setClip(shape);
-            g2.setPaint(new GradientPaint(0, 0, new Color(255, 255, 255, 40), 0, h * 0.4f, new Color(255, 255, 255, 0)));
-            g2.fillRect(0, 0, w, h / 2);
+            g2.setPaint(new GradientPaint(0, 0, new Color(255, 255, 255, 45), 0, h * 0.55f, new Color(255, 255, 255, 0)));
+            g2.fillRect(0, 0, w, h);
             g2.setClip(null);
 
             // edge
-            g2.setStroke(new BasicStroke(1.2f));
-            g2.setPaint(new GradientPaint(0, 0, new Color(255, 255, 255, 110), 0, h, new Color(255, 255, 255, 40)));
+            g2.setStroke(new BasicStroke(1f));
+            g2.setPaint(new GradientPaint(0, 0, new Color(255, 255, 255, 90), 0, h, new Color(255, 255, 255, 25)));
             g2.draw(shape);
             g2.dispose();
         }

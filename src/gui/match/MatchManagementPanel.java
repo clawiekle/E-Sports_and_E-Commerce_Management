@@ -7,7 +7,7 @@ import gui.Theme;
 import gui.merch.ProfileBadge;
 import model.Team;
 import model.Tournament;
-import service.MatchService;
+import protocol.MatchService;
 import model.MatchEntry;
 
 import javax.swing.*;

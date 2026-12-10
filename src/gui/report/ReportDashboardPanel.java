@@ -1,20 +1,18 @@
 package gui.report;
 
 import dsa.SinglyLinkedList;
-import gui.BracketDiagram;
 import gui.Theme;
 import gui.merch.ProfileBadge;
 import model.Tournament;
 import model.report.MerchandiseReport;
 import model.report.TournamentReport;
 import model.report.UserActivityReport;
-import service.report.ReportService;
+import protocol.report.ReportService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -62,6 +60,8 @@ public class ReportDashboardPanel extends JPanel {
     private DefaultTableModel recentActivityModel, fansModel, transactionsModel, merchPurchasesModel;
     private JComboBox<String> cmbTimeRange;
     private JTextField txtActivitySearch;
+    private JComboBox<String> cmbFansRange;           // own time range for the Fans tab
+    private JTextField txtFansSearch, txtTransactionsSearch, txtPurchasesSearch;   // each tab searches on its own
     private JComboBox<String> cmbTransactionsRange;   // own time range for the Transactions tab
     private JComboBox<String> cmbPurchasesRange;      // own time range for the Merchandise Purchases tab
     private CardLayout userActivityTabLayout;
@@ -192,19 +192,10 @@ public class ReportDashboardPanel extends JPanel {
         fillMerchCards(data);
     }
 
+    /** Reloads every User Activities tab (each with its own search and time range). */
     public void loadUserActivityData() {
-        String range = (cmbTimeRange != null && cmbTimeRange.getSelectedItem() != null)
-                ? cmbTimeRange.getSelectedItem().toString() : "Last 7 Days";
-        String query = (txtActivitySearch != null) ? txtActivitySearch.getText() : "";
-
-        UserActivityReport data = reportService.getUserActivityReport(range, query);
-
-        recentActivityModel.setRowCount(0);
-        for (Object[] row : data.getRecentActivities()) recentActivityModel.addRow(row);
-
-        fansModel.setRowCount(0);
-        for (Object[] row : data.getRegisteredFans()) fansModel.addRow(row);
-
+        loadRecentActivity();
+        loadFans();
         loadTransactions();
         loadMerchandisePurchases();
     }
@@ -213,18 +204,34 @@ public class ReportDashboardPanel extends JPanel {
         return box != null && box.getSelectedItem() != null ? box.getSelectedItem().toString() : "Last 7 Days";
     }
 
-    /** Orders and token earn / spend made by fans, in the Transactions tab's own time range. */
+    private static String textOf(JTextField field) {
+        return field != null ? field.getText() : "";
+    }
+
+    /** Recent Activity tab: its search only filters this table. */
+    private void loadRecentActivity() {
+        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbTimeRange), textOf(txtActivitySearch));
+        recentActivityModel.setRowCount(0);
+        for (Object[] row : data.getRecentActivities()) recentActivityModel.addRow(row);
+    }
+
+    /** Fans tab: fans who were active in its time range, filtered by its own search. */
+    private void loadFans() {
+        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbFansRange), textOf(txtFansSearch));
+        fansModel.setRowCount(0);
+        for (Object[] row : data.getRegisteredFans()) fansModel.addRow(row);
+    }
+
+    /** Orders and token earn / spend made by fans, with the Transactions tab's own search and time range. */
     private void loadTransactions() {
-        String query = (txtActivitySearch != null) ? txtActivitySearch.getText() : "";
-        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbTransactionsRange), query);
+        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbTransactionsRange), textOf(txtTransactionsSearch));
         transactionsModel.setRowCount(0);
         for (Object[] row : data.getTransactions()) transactionsModel.addRow(row);
     }
 
-    /** Merchandise orders placed by fans, in the Merchandise Purchases tab's own time range. */
+    /** Merchandise orders placed by fans, with the Merchandise Purchases tab's own search and time range. */
     private void loadMerchandisePurchases() {
-        String query = (txtActivitySearch != null) ? txtActivitySearch.getText() : "";
-        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbPurchasesRange), query);
+        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbPurchasesRange), textOf(txtPurchasesSearch));
         merchPurchasesModel.setRowCount(0);
         for (Object[] row : data.getMerchandisePurchases()) merchPurchasesModel.addRow(row);
     }
@@ -233,28 +240,52 @@ public class ReportDashboardPanel extends JPanel {
      * Title on the left and a "Time Range" dropdown on the right, above a tab's table
      * (the table sits below this row).
      */
-    private JPanel tabHeader(String titleText, JComboBox<String> range) {
-        JLabel title = new JLabel(titleText);
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        JPanel titleWrap = new JPanel(new BorderLayout());
-        titleWrap.setOpaque(false);
-        titleWrap.add(title, BorderLayout.SOUTH);
-
+    private JPanel tabHeader(String titleText, JTextField search, Runnable reload, JComboBox<String> range) {
+        // time range on the left (label above it)
         JLabel lbl = new JLabel("Time Range");
         lbl.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         lbl.setForeground(TEXT_MUTED);
         range.setPreferredSize(new Dimension(220, 34));
         range.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        JPanel right = new JPanel(new BorderLayout(0, 4));
-        right.setOpaque(false);
-        right.add(lbl, BorderLayout.NORTH);
-        right.add(range, BorderLayout.CENTER);
+        range.addActionListener(e -> reload.run());
+        JPanel left = new JPanel(new BorderLayout(0, 4));
+        left.setOpaque(false);
+        left.add(lbl, BorderLayout.NORTH);
+        left.add(range, BorderLayout.CENTER);
 
-        JPanel row = new JPanel(new BorderLayout(16, 0));
-        row.setOpaque(false);
-        row.add(titleWrap, BorderLayout.WEST);
-        row.add(right, BorderLayout.EAST);
-        return row;
+        // search bar + funnel button filling the rest of the row
+        search.setPreferredSize(new Dimension(0, 34));
+        search.addActionListener(e -> reload.run());
+        // filter while typing: waits 250 ms after the last key so the database isn't hit on every letter
+        javax.swing.Timer typing = new javax.swing.Timer(250, e -> reload.run());
+        typing.setRepeats(false);
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { typing.restart(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { typing.restart(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { typing.restart(); }
+        });
+        JButton filter = ReportWidgets.filterButton();
+        filter.addActionListener(e -> reload.run());
+        JPanel right = new JPanel(new BorderLayout(8, 0));
+        right.setOpaque(false);
+        right.setBorder(new EmptyBorder(18, 0, 0, 0));
+        right.add(search, BorderLayout.CENTER);
+        right.add(filter, BorderLayout.EAST);
+
+        JPanel filterRow = new JPanel(new BorderLayout(16, 0));
+        filterRow.setOpaque(false);
+        filterRow.add(left, BorderLayout.WEST);
+        filterRow.add(right, BorderLayout.CENTER);
+
+        // tab title under the filters, just above the table
+        JLabel title = new JLabel(titleText);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
+
+        JPanel header = new JPanel(new BorderLayout(0, 14));
+        header.setOpaque(false);
+        header.add(filterRow, BorderLayout.NORTH);
+        header.add(title, BorderLayout.SOUTH);
+        return header;
     }
 
     private JPanel buildDashboardView() {
@@ -596,7 +627,7 @@ public class ReportDashboardPanel extends JPanel {
         moversCard.add(createCardTitle("TOP PRODUCT MOVERS"), BorderLayout.NORTH);
         moversMiniList = miniList();
         moversCard.add(moversMiniList, BorderLayout.CENTER);
-        JButton btnViewAllMerch = createActionButton("VIEW ALL MERCH", BUTTON_BLUE, Color.WHITE);
+        JButton btnViewAllMerch = createActionButton("VIEW RECENT ORDERS", BUTTON_BLUE, Color.WHITE);
         btnViewAllMerch.addActionListener(e -> cardLayout.show(container, VIEW_MERCH_MOVERS));
         moversCard.add(btnViewAllMerch, BorderLayout.SOUTH);
 
@@ -744,6 +775,11 @@ public class ReportDashboardPanel extends JPanel {
                 for (int j = 0; j < tabButtons.length; j++) {
                     styleTabButton(tabButtons[j], j == idx);
                 }
+                // reload the tab so the newest fan actions show right away
+                if (idx == 2) loadTransactions();
+                else if (idx == 3) loadMerchandisePurchases();
+                else if (idx == 1) loadFans();
+                else loadRecentActivity();
                 userActivityTabLayout.show(userActivityTabContent, tabKeys[idx]);
             });
 
@@ -775,52 +811,17 @@ public class ReportDashboardPanel extends JPanel {
         JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setOpaque(false);
 
-        JPanel filterRow = new JPanel(new BorderLayout(16, 0));
-        filterRow.setOpaque(false);
-
-        JPanel leftFilter = new JPanel(new BorderLayout(0, 4));
-        leftFilter.setOpaque(false);
-        JLabel lblRange = new JLabel("Time Range");
-        lblRange.setFont(new Font("Segoe UI", Font.PLAIN, 11));
-        lblRange.setForeground(TEXT_MUTED);
+        // same header as the other tabs: title, search bar + funnel, time range on the right
         cmbTimeRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
         cmbTimeRange.setSelectedItem("Last 7 Days");
-        cmbTimeRange.setPreferredSize(new Dimension(220, 34));
-        cmbTimeRange.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        cmbTimeRange.addActionListener(e -> loadUserActivityData());
-        leftFilter.add(lblRange, BorderLayout.NORTH);
-        leftFilter.add(cmbTimeRange, BorderLayout.CENTER);
-
-        JPanel rightFilter = new JPanel(new BorderLayout(8, 0));
-        rightFilter.setOpaque(false);
-        rightFilter.setBorder(new EmptyBorder(18, 0, 0, 0));
         txtActivitySearch = ReportWidgets.searchField("Search by user, item, or reference...");
-        txtActivitySearch.setPreferredSize(new Dimension(0, 34));
-        txtActivitySearch.addActionListener(e -> loadUserActivityData());
-
-        JButton btnRefresh = ReportWidgets.filterButton();   // funnel icon instead of the word "Filter"
-        btnRefresh.addActionListener(e -> loadUserActivityData());
-
-        rightFilter.add(txtActivitySearch, BorderLayout.CENTER);
-        rightFilter.add(btnRefresh, BorderLayout.EAST);
-
-        filterRow.add(leftFilter, BorderLayout.WEST);
-        filterRow.add(rightFilter, BorderLayout.CENTER);
-
-        JPanel tableSection = new JPanel(new BorderLayout(0, 8));
-        tableSection.setOpaque(false);
-        JLabel title = new JLabel("Recent Activity");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        tableSection.add(title, BorderLayout.NORTH);
+        panel.add(tabHeader("Recent Activity", txtActivitySearch, this::loadRecentActivity, cmbTimeRange), BorderLayout.NORTH);
 
         recentActivityModel = createReadOnlyModel(new String[]{"Time", "User", "Activity", "Details", "Type"});
         JScrollPane scroll = wrapTable(recentActivityModel, Color.WHITE);
         pills(scroll, 4);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
-        tableSection.add(scroll, BorderLayout.CENTER);
-
-        panel.add(filterRow, BorderLayout.NORTH);
-        panel.add(tableSection, BorderLayout.CENTER);
+        panel.add(scroll, BorderLayout.CENTER);
         return panel;
     }
 
@@ -832,9 +833,6 @@ public class ReportDashboardPanel extends JPanel {
                 new EmptyBorder(18, 20, 18, 20)
         ));
 
-        JLabel title = new JLabel("Registered Fans");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        card.add(title, BorderLayout.NORTH);
 
         fansModel = createReadOnlyModel(new String[]{"Fans Profile", "Team Affinity", "Recent Purchase", "Status"});
         JScrollPane fansScroll = wrapTable(fansModel, Color.WHITE);
@@ -844,7 +842,16 @@ public class ReportDashboardPanel extends JPanel {
         fansTable.getColumnModel().getColumn(0).setPreferredWidth(230);
         pills(fansScroll, 1, 3);
         card.add(fansScroll, BorderLayout.CENTER);
-        return card;
+
+        // own search bar and time range (Recent Activity's search no longer affects this tab)
+        cmbFansRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
+        cmbFansRange.setSelectedItem("All Time");
+        txtFansSearch = ReportWidgets.searchField("Search fans by username...");
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setOpaque(false);
+        panel.add(tabHeader("Registered Fans", txtFansSearch, this::loadFans, cmbFansRange), BorderLayout.NORTH);
+        panel.add(card, BorderLayout.CENTER);
+        return panel;
     }
 
     private JPanel buildTransactionsTab() {
@@ -853,14 +860,14 @@ public class ReportDashboardPanel extends JPanel {
 
         cmbTransactionsRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
         cmbTransactionsRange.setSelectedItem("Last 7 Days");
-        cmbTransactionsRange.addActionListener(e -> loadTransactions());
-        panel.add(tabHeader("Transactions", cmbTransactionsRange), BorderLayout.NORTH);
+        txtTransactionsSearch = ReportWidgets.searchField("Search by fan, item, or transaction...");
+        panel.add(tabHeader("Transactions", txtTransactionsSearch, this::loadTransactions, cmbTransactionsRange), BorderLayout.NORTH);
 
         transactionsModel = createReadOnlyModel(new String[]{
-                "Transaction ID", "Fan Profile", "Type", "Payment", "Details/Items", "Amount", "Status"
+                "Transaction ID", "Date & Time", "Fan Profile", "Type", "Payment", "Details/Items", "Amount", "Status"
         });
         JScrollPane scroll = wrapTable(transactionsModel, Color.WHITE);
-        pills(scroll, 2, 6);
+        pills(scroll, 3, 7);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
@@ -872,14 +879,14 @@ public class ReportDashboardPanel extends JPanel {
 
         cmbPurchasesRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
         cmbPurchasesRange.setSelectedItem("Last 7 Days");
-        cmbPurchasesRange.addActionListener(e -> loadMerchandisePurchases());
-        panel.add(tabHeader("Merchandise Purchases", cmbPurchasesRange), BorderLayout.NORTH);
+        txtPurchasesSearch = ReportWidgets.searchField("Search by fan, item, or address...");
+        panel.add(tabHeader("Merchandise Purchases", txtPurchasesSearch, this::loadMerchandisePurchases, cmbPurchasesRange), BorderLayout.NORTH);
 
         merchPurchasesModel = createReadOnlyModel(new String[]{
-                "ORDER ID", "Fan Profile", "Item Details", "Delivery Address", "Amount", "Status"
+                "ORDER ID", "Date & Time", "Fan Profile", "Item Details", "Delivery Address", "Amount", "Status"
         });
         JScrollPane scroll = wrapTable(merchPurchasesModel, Color.WHITE);
-        pills(scroll, 5);
+        pills(scroll, 6);
         scroll.setBorder(BorderFactory.createLineBorder(BORDER_LIGHT, 1));
         panel.add(scroll, BorderLayout.CENTER);
         return panel;

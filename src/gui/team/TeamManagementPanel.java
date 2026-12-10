@@ -1,6 +1,6 @@
 package gui.team;
 
-import dao.TeamManagementDAO;
+import database.TeamManagementDAO;
 import gui.Theme;
 
 import javax.swing.*;
@@ -215,17 +215,38 @@ public class TeamManagementPanel extends JPanel {
     }
 
     private void confirmDelete(TeamManagementDAO.TeamData team) {
-        gui.ConfirmCard.show(this, "Delete Team?",
-                "Delete \"" + team.name + "\"?\nTeams used in tournaments, matches, or merchandise cannot be deleted.",
-                "Delete", () -> {
-                    try {
-                        dao.delete(team.id);
-                        loadTeams();
-                    } catch (SQLException ex) {
-                        showError("Could not delete this team. It may already be linked to a tournament, match, or merchandise item.\n\n"
-                                + ex.getMessage());
-                    }
-                });
+        TeamManagementDAO.TeamLinks links;
+        try {
+            links = dao.getLinks(team.id);
+        } catch (SQLException ex) {
+            showError(ex.getMessage());
+            return;
+        }
+        String message;
+        if (links.any()) {
+            // only list what this team is actually connected to
+            StringBuilder sb = new StringBuilder("Delete \"" + team.name + "\"?\n\nThis will also:");
+            if (links.tournaments > 0) sb.append("\n\u2022 Remove it from ").append(links.tournaments)
+                    .append(links.tournaments == 1 ? " tournament." : " tournaments.");
+            if (links.matches > 0) sb.append("\n\u2022 Delete ").append(links.matches)
+                    .append(links.matches == 1 ? " match it played in." : " matches it played in.");
+            if (links.products > 0) sb.append("\n\u2022 Delete its ").append(links.products)
+                    .append(links.products == 1 ? " merchandise product" : " merchandise products")
+                    .append(" (past orders keep their receipts).");
+            sb.append("\n\u2022 Delete its team information and players.");
+            sb.append("\n\nThis cannot be undone. To keep its records, set the team to Inactive instead.");
+            message = sb.toString();
+        } else {
+            message = "Delete \"" + team.name + "\"?\nThis cannot be undone.";
+        }
+        gui.ConfirmCard.show(this, "Delete Team?", message, "Delete", () -> {
+            try {
+                dao.delete(team.id);
+                loadTeams();
+            } catch (SQLException ex) {
+                showError("Could not delete this team.\n\n" + ex.getMessage());
+            }
+        });
     }
 
     private void showError(String message) {

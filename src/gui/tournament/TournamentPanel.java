@@ -3,7 +3,7 @@ package gui.tournament;
 import dsa.SinglyLinkedList;
 import gui.Theme;
 import model.Tournament;
-import service.TournamentService;
+import protocol.TournamentService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

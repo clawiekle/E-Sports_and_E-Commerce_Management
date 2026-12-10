@@ -1,7 +1,7 @@
 package gui.team;
 
-import dao.DatabaseConnection;
-import dao.TeamManagementDAO;
+import database.DatabaseConnection;
+import database.TeamManagementDAO;
 import gui.Theme;
 
 import javax.swing.*;
@@ -85,7 +85,7 @@ public class TeamFormPanel extends JPanel {
         addField(left, "Team Logo *", logoUpload);
 
         final String[] selectedStatus = {existing == null ? "Active" : existing.status};
-        if (existing != null) addStatusSelector(left, selectedStatus);
+        if (existing != null) addStatusSelector(left, selectedStatus, teamName);
 
         addPlayersSection(right);
         JTextField[] playerFields = getPlayerFields(right);
@@ -226,7 +226,7 @@ public class TeamFormPanel extends JPanel {
         return field;
     }
 
-    private void addStatusSelector(JPanel left, String[] selectedStatus) {
+    private void addStatusSelector(JPanel left, String[] selectedStatus, JTextField teamName) {
         JPanel statusRow = new JPanel(new GridLayout(1, 2, 12, 0));
         statusRow.setOpaque(false);
         statusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -242,7 +242,14 @@ public class TeamFormPanel extends JPanel {
         active.setSelected(isActive);
         inactive.setSelected(!isActive);
         active.addActionListener(e -> selectedStatus[0] = "Active");
-        inactive.addActionListener(e -> selectedStatus[0] = "Inactive");
+        inactive.addActionListener(e -> {
+            if ("Inactive".equals(selectedStatus[0])) return;      // already inactive, nothing to confirm
+            active.setSelected(true);                               // stays Active unless the person confirms
+            requestInactive(teamName.getText().trim(), () -> {
+                inactive.setSelected(true);
+                selectedStatus[0] = "Inactive";
+            });
+        });
         statusRow.add(active);
         statusRow.add(inactive);
 
@@ -253,6 +260,43 @@ public class TeamFormPanel extends JPanel {
         left.add(label);
         left.add(Box.createVerticalStrut(7));
         left.add(statusRow);
+    }
+
+    /** Checks the team's tournaments, then asks for confirmation before it is set as Inactive. */
+    private void requestInactive(String teamNameText, Runnable onConfirm) {
+        String name = teamNameText.isEmpty() ? "this team" : "\"" + teamNameText + "\"";
+        List<String> openTournaments = new ArrayList<>();
+        if (existing != null) {
+            try {
+                List<String> blocking = dao.getBlockingTournaments(existing.id);
+                if (!blocking.isEmpty()) {
+                    gui.CenterNotice.show(this, name + " can't be set as Inactive right now.\n\n"
+                            + "It is playing in a tournament that is ongoing or about to start, so its matches are already set:\n"
+                            + joinNames(blocking) + "\n\nYou can set it as Inactive after the tournament ends.");
+                    return;
+                }
+                openTournaments = dao.getOpenTournaments(existing.id);
+            } catch (SQLException ex) {
+                onError.accept("Could not check this team's tournaments: " + ex.getMessage());
+                return;
+            }
+        }
+        StringBuilder sb = new StringBuilder("Are you sure you want to set " + name + " as Inactive?\n");
+        if (!openTournaments.isEmpty()) {
+            sb.append("\n\u2022 It will be removed from these upcoming tournaments: ").append(joinNames(openTournaments));
+        }
+        sb.append("\n\u2022 It can't be added to new tournaments, and no new merchandise can be added.");
+        sb.append("\n\u2022 Its existing merchandise and team information stay saved.");
+        sb.append("\n\u2022 Set it back to Active to add it back to those tournaments (if they haven't started "
+                + "and still have a free slot) and to add merchandise again.");
+        gui.ConfirmCard.show(this, "Set Team as Inactive?", sb.toString(), "Set as Inactive", onConfirm);
+    }
+
+    private static String joinNames(List<String> names) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < names.size() && i < 5; i++) sb.append(i == 0 ? "" : ", ").append(names.get(i));
+        if (names.size() > 5) sb.append(" and ").append(names.size() - 5).append(" more");
+        return sb.toString();
     }
 
     private void handleLogoSelection(File selected, String[] logoPath, TeamLogoUploadPanel logoUpload) {

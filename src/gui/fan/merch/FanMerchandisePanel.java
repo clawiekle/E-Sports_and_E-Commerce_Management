@@ -4,7 +4,7 @@ import gui.merch.*;
 import gui.Theme;
 import model.Fan;
 import model.Team;
-import service.merch.*;
+import protocol.merch.*;
 import model.merch.*;
 
 import javax.swing.*;

@@ -8,15 +8,13 @@ import gui.Theme;
 import model.Standing;
 import model.Team;
 import model.Tournament;
-import service.BracketService;
-import service.TournamentService;
+import protocol.BracketService;
+import protocol.TournamentService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;

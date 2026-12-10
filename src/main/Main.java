@@ -4,7 +4,7 @@ import gui.admin.AdminDashboardFrame;
 import gui.LoginFrame;
 import gui.fan.AccountCreatedFrame;
 import gui.fan.merch.FanDashboardFrame;
-import service.TokenService;
+import protocol.TokenService;
 import model.Admin;
 import model.Fan;
 import model.User;

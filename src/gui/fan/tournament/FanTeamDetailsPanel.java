@@ -1,6 +1,6 @@
 package gui.fan.tournament;
 
-import dao.TeamManagementDAO;
+import database.TeamManagementDAO;
 import gui.Theme;
 import gui.merch.ProfileBadge;
 import gui.team.TeamLogo;
@@ -168,7 +168,7 @@ public class FanTeamDetailsPanel extends JPanel {
     /** Read from the database, so a support is remembered after the program closes. */
     private boolean isSupported(Team team) {
         try {
-            return new dao.FanSupportDAO().isSupported(fan.getUserId(), team.getTeamID());
+            return new database.FanSupportDAO().isSupported(fan.getUserId(), team.getTeamID());
         } catch (SQLException ex) {
             Set<Integer> set = SUPPORTED.get(fan.getUserId());   // fall back to this session's memory
             return set != null && set.contains(team.getTeamID());
@@ -178,7 +178,7 @@ public class FanTeamDetailsPanel extends JPanel {
     /** Spends 5 tokens, turns the heart red and shows the "Team Supported!" popup. */
     private void supportTeam(Team team, SupportButton button) {
         if (isSupported(team)) return;               // one support per team
-        dao.UserDAO users = new dao.UserDAO();
+        database.UserDAO users = new database.UserDAO();
         try {
             int balance = users.getTokens(fan.getUserId());
             if (balance < SUPPORT_COST) {
@@ -188,8 +188,8 @@ public class FanTeamDetailsPanel extends JPanel {
             }
             users.addTokens(fan.getUserId(), -SUPPORT_COST);
             fan.setTokens(users.getTokens(fan.getUserId()));
-            new dao.FanSupportDAO().add(fan.getUserId(), team.getTeamID());   // shows on the fan dashboard
-            new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.TOKENS,
+            new database.FanSupportDAO().add(fan.getUserId(), team.getTeamID());   // shows on the fan dashboard
+            new database.ActivityDAO().logUserQuietly(fan, database.ActivityDAO.TOKENS,
                     "spent -" + SUPPORT_COST + " tokens supporting " + team.getTeamName());
         } catch (SQLException ex) {
             gui.CenterNotice.show(this, "Database error: " + ex.getMessage());

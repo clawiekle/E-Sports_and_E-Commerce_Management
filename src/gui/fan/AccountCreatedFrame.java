@@ -17,7 +17,7 @@ public class AccountCreatedFrame extends JFrame {
     private static final Color INK = new Color(30, 22, 20);
 
     /** Put your background picture at src/image/login_bg.png (falls back to a dark gradient). */
-    private static final String BG_IMAGE = "/image/login_bg.png";
+    private static final String BG_IMAGE = "/image/log_bg.png";
 
     public AccountCreatedFrame(Runnable onContinue) {
         super("E-Sports & E-Commerce Management");

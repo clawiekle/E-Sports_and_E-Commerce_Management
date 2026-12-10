@@ -2,8 +2,8 @@ package gui.fan.merch;
 
 import gui.Theme;
 import gui.merch.FormFields;
-import service.merch.DavaoRegion;
-import service.merch.OrderService;
+import protocol.merch.DavaoRegion;
+import protocol.merch.OrderService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

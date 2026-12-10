@@ -8,7 +8,7 @@ import gui.merch.ProfileBadge;
 import gui.merch.SearchBox;
 import model.Team;
 import model.merch.Merchandise;
-import service.merch.MerchandiseService;
+import protocol.merch.MerchandiseService;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;

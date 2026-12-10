@@ -1,6 +1,6 @@
 package main;
 
-import dao.DatabaseConnection;
+import database.DatabaseConnection;
 import java.sql.Connection;
 
 public class test {
