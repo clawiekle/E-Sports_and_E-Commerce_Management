@@ -294,6 +294,8 @@ public class FanTournamentViewPanel extends JPanel {
 
         JTable table = new JTable(model);
         FanTournamentUI.styleTable(table);
+        WinnerRenderer winnerCells = new WinnerRenderer();
+        for (int c : new int[]{2, 4, 5}) table.getColumnModel().getColumn(c).setCellRenderer(winnerCells);
         return section("Match Results", FanTournamentUI.tableCard(table));
     }
 
@@ -333,5 +335,67 @@ public class FanTournamentViewPanel extends JPanel {
         p.setBorder(new EmptyBorder(22, 10, 0, 10));
         p.add(c, BorderLayout.NORTH);
         return p;
+    }
+
+    /**
+     * Match Results: the team that won the row is drawn bold on a light-green pill (Team 1 / Team 2),
+     * and the Winner column is bold with a small gold trophy cup, so the winner stands out at a glance.
+     */
+    private static class WinnerRenderer extends javax.swing.table.DefaultTableCellRenderer {
+        private static final Color WIN_FILL = new Color(0xC8, 0xEB, 0xC4);
+        private static final Color WIN_TEXT = new Color(0x1F, 0x6B, 0x2A);
+        private static final Color GOLD = new Color(0xC9, 0xA8, 0x3A);
+        private boolean pill, cup;
+
+        /** Small gold trophy cup shown before the winner's name. */
+        private static final Icon CUP = new Icon() {
+            @Override public int getIconWidth() { return 16; }
+            @Override public int getIconHeight() { return 15; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(GOLD);
+                g2.fillRoundRect(x + 3, y, 10, 8, 4, 4);                  // bowl
+                g2.fillRect(x + 7, y + 8, 2, 4);                          // stem
+                g2.fillRect(x + 4, y + 12, 8, 2);                         // base
+                g2.setStroke(new BasicStroke(1.4f));
+                g2.drawArc(x, y + 1, 6, 6, 90, 180);                      // handles
+                g2.drawArc(x + 10, y + 1, 6, 6, -90, 180);
+                g2.dispose();
+            }
+        };
+
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel,
+                                                                 boolean focus, int r, int c) {
+            super.getTableCellRendererComponent(t, v, sel, false, r, c);
+            String text = v == null ? "" : v.toString();
+            String winner = String.valueOf(t.getValueAt(r, 5));
+            boolean won = c != 5 && text.equals(winner);
+            pill = won;
+            cup = c == 5;
+            setOpaque(false);
+            setHorizontalAlignment(CENTER);
+            setBorder(new javax.swing.border.EmptyBorder(0, 8, 0, 8));
+            setFont(new Font("Segoe UI", won || cup ? Font.BOLD : Font.PLAIN, 13));
+            setForeground(won ? WIN_TEXT : cup ? new Color(0x7A, 0x5A, 0x00) : Color.BLACK);
+            setText(text);
+            setIcon(cup ? CUP : null);       // gold cup, with a gap before the name
+            setIconTextGap(6);
+            return this;
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            FontMetrics fm = g2.getFontMetrics(getFont());
+            int tw = fm.stringWidth(getText());
+            if (pill) {
+                int w = Math.min(getWidth() - 8, tw + 26), h = 24;
+                g2.setColor(WIN_FILL);
+                g2.fillRoundRect((getWidth() - w) / 2, (getHeight() - h) / 2, w, h, h, h);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
     }
 }

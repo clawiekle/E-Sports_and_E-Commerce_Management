@@ -151,17 +151,17 @@ public class TournamentPanel extends JPanel {
     // ------------------------------------------------------ edit / delete actions
 
     private void confirmEdit(Tournament t) {
-        int ok = JOptionPane.showConfirmDialog(this,
-                "Do you want to edit \"" + t.getTournamentName() + "\"?",
-                "Confirm Edit", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (ok == JOptionPane.YES_OPTION) showForm(t);
+        gui.ConfirmCard.show(this, "Edit Tournament?", "Do you want to edit \"" + t.getTournamentName() + "\"?",
+                "Edit", () -> showForm(t));
     }
 
     private void confirmDelete(Tournament t) {
-        int ok = JOptionPane.showConfirmDialog(this,
+        gui.ConfirmCard.show(this, "Delete Tournament?",
                 "Are you sure you want to delete \"" + t.getTournamentName() + "\"?\nThis cannot be undone.",
-                "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (ok != JOptionPane.YES_OPTION) return;
+                "Delete", () -> doDelete(t));
+    }
+
+    private void doDelete(Tournament t) {
         try {
             String error = service.delete(t);
             if (error != null) {
@@ -241,11 +241,12 @@ public class TournamentPanel extends JPanel {
         DefaultTableCellRenderer head = new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
                 super.getTableCellRendererComponent(t, v, false, false, r, c);
-                setOpaque(false);
+                setOpaque(true);                                  // maroon header bar, cream text
+                setBackground(Theme.MAROON);
                 setFont(new Font("Segoe UI", Font.BOLD, 13));
-                setForeground(Color.BLACK);
+                setForeground(Theme.INK);
                 setHorizontalAlignment(CENTER);
-                setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, GRID_GRAY));
+                setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.MAROON_LIGHT));
                 return this;
             }
         };

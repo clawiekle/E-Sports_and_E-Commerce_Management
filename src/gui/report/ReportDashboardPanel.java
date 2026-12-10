@@ -62,6 +62,8 @@ public class ReportDashboardPanel extends JPanel {
     private DefaultTableModel recentActivityModel, fansModel, transactionsModel, merchPurchasesModel;
     private JComboBox<String> cmbTimeRange;
     private JTextField txtActivitySearch;
+    private JComboBox<String> cmbTransactionsRange;   // own time range for the Transactions tab
+    private JComboBox<String> cmbPurchasesRange;      // own time range for the Merchandise Purchases tab
     private CardLayout userActivityTabLayout;
     private JPanel userActivityTabContent;
 
@@ -203,11 +205,56 @@ public class ReportDashboardPanel extends JPanel {
         fansModel.setRowCount(0);
         for (Object[] row : data.getRegisteredFans()) fansModel.addRow(row);
 
+        loadTransactions();
+        loadMerchandisePurchases();
+    }
+
+    private static String rangeOf(JComboBox<String> box) {
+        return box != null && box.getSelectedItem() != null ? box.getSelectedItem().toString() : "Last 7 Days";
+    }
+
+    /** Orders and token earn / spend made by fans, in the Transactions tab's own time range. */
+    private void loadTransactions() {
+        String query = (txtActivitySearch != null) ? txtActivitySearch.getText() : "";
+        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbTransactionsRange), query);
         transactionsModel.setRowCount(0);
         for (Object[] row : data.getTransactions()) transactionsModel.addRow(row);
+    }
 
+    /** Merchandise orders placed by fans, in the Merchandise Purchases tab's own time range. */
+    private void loadMerchandisePurchases() {
+        String query = (txtActivitySearch != null) ? txtActivitySearch.getText() : "";
+        UserActivityReport data = reportService.getUserActivityReport(rangeOf(cmbPurchasesRange), query);
         merchPurchasesModel.setRowCount(0);
         for (Object[] row : data.getMerchandisePurchases()) merchPurchasesModel.addRow(row);
+    }
+
+    /**
+     * Title on the left and a "Time Range" dropdown on the right, above a tab's table
+     * (the table sits below this row).
+     */
+    private JPanel tabHeader(String titleText, JComboBox<String> range) {
+        JLabel title = new JLabel(titleText);
+        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
+        JPanel titleWrap = new JPanel(new BorderLayout());
+        titleWrap.setOpaque(false);
+        titleWrap.add(title, BorderLayout.SOUTH);
+
+        JLabel lbl = new JLabel("Time Range");
+        lbl.setFont(new Font("Segoe UI", Font.PLAIN, 11));
+        lbl.setForeground(TEXT_MUTED);
+        range.setPreferredSize(new Dimension(220, 34));
+        range.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        JPanel right = new JPanel(new BorderLayout(0, 4));
+        right.setOpaque(false);
+        right.add(lbl, BorderLayout.NORTH);
+        right.add(range, BorderLayout.CENTER);
+
+        JPanel row = new JPanel(new BorderLayout(16, 0));
+        row.setOpaque(false);
+        row.add(titleWrap, BorderLayout.WEST);
+        row.add(right, BorderLayout.EAST);
+        return row;
     }
 
     private JPanel buildDashboardView() {
@@ -801,12 +848,13 @@ public class ReportDashboardPanel extends JPanel {
     }
 
     private JPanel buildTransactionsTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setOpaque(false);
 
-        JLabel title = new JLabel("Transactions");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        panel.add(title, BorderLayout.NORTH);
+        cmbTransactionsRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
+        cmbTransactionsRange.setSelectedItem("Last 7 Days");
+        cmbTransactionsRange.addActionListener(e -> loadTransactions());
+        panel.add(tabHeader("Transactions", cmbTransactionsRange), BorderLayout.NORTH);
 
         transactionsModel = createReadOnlyModel(new String[]{
                 "Transaction ID", "Fan Profile", "Type", "Payment", "Details/Items", "Amount", "Status"
@@ -819,12 +867,13 @@ public class ReportDashboardPanel extends JPanel {
     }
 
     private JPanel buildMerchandisePurchasesTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
         panel.setOpaque(false);
 
-        JLabel title = new JLabel("Merchandise Purchases");
-        title.setFont(new Font("Segoe UI", Font.BOLD, 16));
-        panel.add(title, BorderLayout.NORTH);
+        cmbPurchasesRange = new JComboBox<>(gui.TimeRanges.OPTIONS);
+        cmbPurchasesRange.setSelectedItem("Last 7 Days");
+        cmbPurchasesRange.addActionListener(e -> loadMerchandisePurchases());
+        panel.add(tabHeader("Merchandise Purchases", cmbPurchasesRange), BorderLayout.NORTH);
 
         merchPurchasesModel = createReadOnlyModel(new String[]{
                 "ORDER ID", "Fan Profile", "Item Details", "Delivery Address", "Amount", "Status"

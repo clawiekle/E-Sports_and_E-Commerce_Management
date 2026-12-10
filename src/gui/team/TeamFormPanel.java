@@ -19,7 +19,12 @@ import java.util.function.Consumer;
 /** Separate Add/Edit Team form. The compact logo and status selector are edit-only. */
 public class TeamFormPanel extends JPanel {
     private static final int FORM_FIELD_WIDTH = 270;
+    private static final int FIELD_H = 40;                       // every input has the same height
     private static final Color GRAY = new Color(0xE2, 0xE1, 0xDD);
+    private static final Color FIELD_FILL = new Color(0xF7, 0xF5, 0xF0);
+    private static final Color FIELD_LINE = new Color(0xC9, 0xC4, 0xBC);
+    private static final Font LABEL_FONT = new Font("Arial", Font.BOLD, 13);
+    private static final Font INPUT_FONT = new Font("Arial", Font.PLAIN, 14);
 
     private final TeamManagementDAO dao;
     private final TeamManagementDAO.TeamData existing;
@@ -52,16 +57,17 @@ public class TeamFormPanel extends JPanel {
         titleRow.add(new TeamAdminBadge(), BorderLayout.EAST);
         add(titleRow, BorderLayout.NORTH);
 
-        JPanel body = new JPanel(new GridLayout(1, 2, 1, 0));
-        body.setBackground(new Color(0xD0, 0xCF, 0xCB));
+        // two matching rounded cards; both start with a heading at the same height and their fields
+        // stretch to the card width, so the left and right columns line up
+        JPanel body = new JPanel(new GridLayout(1, 2, 18, 0));
+        body.setOpaque(false);
         JPanel left = new JPanel();
-        left.setBackground(GRAY);
+        left.setOpaque(false);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-        left.setBorder(new EmptyBorder(18, 16, 18, 16));
         JPanel right = new JPanel();
-        right.setBackground(GRAY);
+        right.setOpaque(false);
         right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
-        right.setBorder(new EmptyBorder(18, 22, 18, 22));
+        addSectionHeading(left, "TEAM DETAILS");
 
         JTextField teamName = createTextField("Enter team name");
         JComboBox<GameChoice> gameCombo = createGameCombo();
@@ -97,9 +103,8 @@ public class TeamFormPanel extends JPanel {
             }
         }
 
-        body.add(left);
-        body.add(right);
-        add(body, BorderLayout.CENTER);
+        body.add(card(left));
+        body.add(card(right));
 
         JButton cancel = new Theme.Btn("Cancel", GRAY, Color.BLACK);
         cancel.addActionListener(e -> onCancel.run());
@@ -111,30 +116,35 @@ public class TeamFormPanel extends JPanel {
         actions.setOpaque(false);
         actions.add(cancel);
         actions.add(save);
-        add(actions, BorderLayout.SOUTH);
+
+        // cards are as tall as their content, with the buttons right under them; the page scrolls
+        // when the window is too short
+        JPanel stack = new JPanel(new BorderLayout(0, 16));
+        stack.setOpaque(false);
+        stack.add(body, BorderLayout.NORTH);
+        stack.add(actions, BorderLayout.CENTER);
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(stack, BorderLayout.NORTH);
+        JScrollPane page = new JScrollPane(holder);
+        page.setBorder(null);
+        page.setOpaque(false);
+        page.getViewport().setOpaque(false);
+        page.getVerticalScrollBar().setUnitIncrement(16);
+        page.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        add(page, BorderLayout.CENTER);
 
     }
 
     private JTextField[] playerFields;
 
     private void addPlayersSection(JPanel right) {
-        JPanel heading = new JPanel(new BorderLayout());
-        heading.setOpaque(false);
-        heading.setAlignmentX(Component.CENTER_ALIGNMENT);
-        heading.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, 30));
-        heading.setMinimumSize(new Dimension(FORM_FIELD_WIDTH, 30));
-        heading.setMaximumSize(new Dimension(FORM_FIELD_WIDTH, 30));
-        JLabel playersTitle = new JLabel("TEAM PLAYERS", SwingConstants.CENTER);
-        playersTitle.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        playersTitle.setForeground(Color.BLACK);
-        heading.add(playersTitle, BorderLayout.CENTER);
-        right.add(heading);
-        right.add(Box.createVerticalStrut(22));
+        addSectionHeading(right, "TEAM PLAYERS");
 
         playerFields = new JTextField[5];
         for (int i = 0; i < playerFields.length; i++) {
             playerFields[i] = createTextField("Enter player " + (i + 1));
-            addPlayerField(right, "Enter Player Name " + (i + 1) + " *", playerFields[i]);
+            addField(right, "Player " + (i + 1) + " *", playerFields[i]);
         }
     }
 
@@ -144,9 +154,32 @@ public class TeamFormPanel extends JPanel {
 
     private JComboBox<GameChoice> createGameCombo() {
         JComboBox<GameChoice> combo = new JComboBox<>();
-        combo.setFont(Theme.BASE);
-        combo.setBackground(new Color(0xCC, 0xCB, 0xC7));
-        combo.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, 42));
+        combo.setFont(INPUT_FONT);
+        combo.setBackground(FIELD_FILL);
+        combo.setBorder(BorderFactory.createLineBorder(FIELD_LINE, 1, true));
+        combo.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, FIELD_H));
+        combo.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {   // flat look, same as the text fields
+            @Override protected JButton createArrowButton() {
+                JButton b = new JButton() {
+                    @Override protected void paintComponent(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(new Color(0x55, 0x55, 0x55));
+                        int cx = getWidth() / 2, cy = getHeight() / 2;
+                        g2.fillPolygon(new int[]{cx - 5, cx + 5, cx}, new int[]{cy - 2, cy - 2, cy + 4}, 3);
+                        g2.dispose();
+                    }
+                };
+                b.setBorder(BorderFactory.createEmptyBorder());
+                b.setContentAreaFilled(false);
+                b.setFocusPainted(false);
+                return b;
+            }
+            @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
+                g.setColor(FIELD_FILL);
+                g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+            }
+        });
         try (Statement statement = DatabaseConnection.getConnection().createStatement();
              ResultSet result = statement.executeQuery(
                      "SELECT gameID,game_name FROM games_table ORDER BY game_name")) {
@@ -159,6 +192,18 @@ public class TeamFormPanel extends JPanel {
             @Override public Component getListCellRendererComponent(JList<?> list, Object value,
                                                                     int index, boolean isSelected, boolean hasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, hasFocus);
+                setOpaque(true);
+                setFont(INPUT_FONT);
+                // explicit colours for every row, so the options are always readable
+                if (index == -1) {                       // the closed box
+                    setBackground(FIELD_FILL);
+                    setForeground(Color.BLACK);
+                    setBorder(new EmptyBorder(0, 8, 0, 8));
+                } else {                                  // a row of the open list
+                    setBackground(isSelected ? Theme.MAROON : Color.WHITE);
+                    setForeground(isSelected ? Color.WHITE : Color.BLACK);
+                    setBorder(new EmptyBorder(6, 10, 6, 10));
+                }
                 if (value == null && index == -1) {
                     setText("Select a game");
                     setForeground(new Color(0x88, 0x88, 0x88));
@@ -166,27 +211,27 @@ public class TeamFormPanel extends JPanel {
                 return this;
             }
         });
+        combo.setMaximumRowCount(8);
+        combo.setLightWeightPopupEnabled(false);   // own window: the form's painted cards can't cover the list
         return combo;
     }
 
     private JTextField createTextField(String placeholder) {
         JTextField field = new HintTextField(placeholder);
-        field.setFont(Theme.BASE);
-        field.setBackground(new Color(0xCC, 0xCB, 0xC7));
-        field.setBorder(new EmptyBorder(9, 12, 9, 12));
-        field.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, 42));
-        field.setMinimumSize(new Dimension(FORM_FIELD_WIDTH, 42));
-        field.setMaximumSize(new Dimension(FORM_FIELD_WIDTH, 42));
+        field.setFont(INPUT_FONT);
+        field.setBackground(FIELD_FILL);
+        field.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(FIELD_LINE, 1, true), new EmptyBorder(8, 12, 8, 12)));
+        field.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, FIELD_H));
         return field;
     }
 
     private void addStatusSelector(JPanel left, String[] selectedStatus) {
         JPanel statusRow = new JPanel(new GridLayout(1, 2, 12, 0));
         statusRow.setOpaque(false);
-        statusRow.setAlignmentX(Component.CENTER_ALIGNMENT);
+        statusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         statusRow.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, 36));
-        statusRow.setMinimumSize(new Dimension(FORM_FIELD_WIDTH, 36));
-        statusRow.setMaximumSize(new Dimension(FORM_FIELD_WIDTH, 36));
+        statusRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
 
         ButtonGroup group = new ButtonGroup();
         JToggleButton active = TeamStatusChoice.create("Active", new Color(0x3E, 0x7D, 0x4F));
@@ -202,9 +247,9 @@ public class TeamFormPanel extends JPanel {
         statusRow.add(inactive);
 
         JLabel label = new JLabel("Team Status");
-        label.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        label.setFont(LABEL_FONT);
         label.setForeground(Color.BLACK);
-        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
         left.add(label);
         left.add(Box.createVerticalStrut(7));
         left.add(statusRow);
@@ -249,15 +294,16 @@ public class TeamFormPanel extends JPanel {
         try {
             int id = dao.save(name, selectedGame.id, roster, logoPath[0], selectedStatus[0],
                     existing == null ? null : existing.id);
-            JOptionPane.showMessageDialog(this,
-                    (existing == null ? "Team created!" : "Team updated!")
-                            + "\nTeam ID: TEAM-" + String.format("%04d", id));
-            onSaved.accept(id);
+            java.awt.Window window = SwingUtilities.getWindowAncestor(this);
+            onSaved.accept(id);   // back to the team list, then show the card over it
+            gui.ConfirmCard.success(window, existing == null ? "Team Created!" : "Team Updated!",
+                    "\"" + name + "\" was saved.\nTeam ID: TEAM-" + String.format("%04d", id), null);
         } catch (SQLException ex) {
             onError.accept("Could not save team: " + ex.getMessage());
         }
     }
 
+    /** Label (with a red * when required) above an input that fills the card's width. */
     private void addField(JPanel parent, String label, JComponent input) {
         String safeLabel = label.replace("&", "&amp;");
         if (safeLabel.endsWith("*")) {
@@ -265,48 +311,45 @@ public class TeamFormPanel extends JPanel {
                     + "<font color='#D32F2F'>*</font>";
         }
         JLabel fieldLabel = new JLabel("<html>" + safeLabel + "</html>");
-        fieldLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        fieldLabel.setFont(LABEL_FONT);
         fieldLabel.setForeground(Color.BLACK);
-        fieldLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        fieldLabel.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, fieldLabel.getPreferredSize().height));
-        fieldLabel.setMaximumSize(new Dimension(FORM_FIELD_WIDTH, fieldLabel.getPreferredSize().height));
+        fieldLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         int height = input.getPreferredSize().height;
         input.setPreferredSize(new Dimension(FORM_FIELD_WIDTH, height));
-        input.setMinimumSize(new Dimension(FORM_FIELD_WIDTH, height));
-        input.setMaximumSize(new Dimension(FORM_FIELD_WIDTH, height));
-        input.setAlignmentX(Component.CENTER_ALIGNMENT);
+        input.setMinimumSize(new Dimension(120, height));
+        input.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
+        input.setAlignmentX(Component.LEFT_ALIGNMENT);
         parent.add(fieldLabel);
-        parent.add(Box.createVerticalStrut(7));
+        parent.add(Box.createVerticalStrut(6));
         parent.add(input);
-        parent.add(Box.createVerticalStrut(20));
+        parent.add(Box.createVerticalStrut(16));
     }
 
-    private void addPlayerField(JPanel parent, String label, JTextField input) {
-        String safeLabel = label.replace("&", "&amp;");
-        if (safeLabel.endsWith("*")) {
-            safeLabel = safeLabel.substring(0, safeLabel.length() - 1)
-                    + "<font color='#D32F2F'>*</font>";
-        }
-        JPanel item = new JPanel();
-        item.setOpaque(false);
-        item.setLayout(new BoxLayout(item, BoxLayout.Y_AXIS));
-        item.setAlignmentX(Component.CENTER_ALIGNMENT);
-        item.setPreferredSize(new Dimension(270, 70));
-        item.setMaximumSize(new Dimension(270, 70));
-        JLabel fieldLabel = new JLabel("<html>" + safeLabel + "</html>");
-        fieldLabel.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        fieldLabel.setForeground(Color.BLACK);
-        fieldLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        input.setAlignmentX(Component.LEFT_ALIGNMENT);
-        input.setPreferredSize(new Dimension(270, 38));
-        input.setMinimumSize(new Dimension(270, 38));
-        input.setMaximumSize(new Dimension(270, 38));
-        item.add(fieldLabel);
-        item.add(Box.createVerticalStrut(6));
-        item.add(input);
-        parent.add(item);
-        parent.add(Box.createVerticalStrut(17));
+    /** Bold section title with a thin line under it, at the top of each card. */
+    private static void addSectionHeading(JPanel parent, String text) {
+        JLabel t = new JLabel(text);
+        t.setFont(new Font("Arial", Font.BOLD, 16));
+        t.setForeground(Theme.MAROON);
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel line = new JPanel();
+        line.setBackground(FIELD_LINE);
+        line.setAlignmentX(Component.LEFT_ALIGNMENT);
+        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        line.setPreferredSize(new Dimension(10, 1));
+        parent.add(t);
+        parent.add(Box.createVerticalStrut(8));
+        parent.add(line);
+        parent.add(Box.createVerticalStrut(16));
+    }
+
+    /** Wraps a column in a rounded grey card with padding; the column keeps a comfortable maximum width. */
+    private static JComponent card(JPanel column) {
+        Theme.Card c = new Theme.Card(GRAY, 14);
+        c.setLayout(new BorderLayout());
+        c.setBorder(new EmptyBorder(22, 28, 22, 28));
+        c.add(column, BorderLayout.CENTER);
+        return c;
     }
 
     /** Text field that shows a grey hint (e.g. "Enter team name") while it is empty. */

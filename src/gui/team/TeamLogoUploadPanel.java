@@ -139,13 +139,13 @@ public class TeamLogoUploadPanel extends JPanel {
         g.drawLine(centerX + 12, iconY + iconSize - 20, centerX + half - 2, iconY + iconSize - 13);
         g.fillOval(centerX + 7, iconY + 7, 7, 7);
 
-        g.setFont(new Font("Monospaced", Font.PLAIN, compactEditMode ? 17 : 21));
+        g.setFont(new Font("Arial", Font.BOLD, compactEditMode ? 14 : 16));
         g.setColor(new Color(0x66, 0x66, 0x66));
         String title = promptTitle;
         FontMetrics metrics = g.getFontMetrics();
         int titleY = compactEditMode ? iconY + 58 : iconY + 99;
         g.drawString(title, centerX - metrics.stringWidth(title) / 2, titleY);
-        g.setFont(new Font("Monospaced", Font.PLAIN, compactEditMode ? 9 : 12));
+        g.setFont(new Font("Arial", Font.PLAIN, compactEditMode ? 10 : 11));
         metrics = g.getFontMetrics();
         String line1 = "Click to browse or drag and drop";
         String line2 = "(JPG, PNG · Max 5MB)";

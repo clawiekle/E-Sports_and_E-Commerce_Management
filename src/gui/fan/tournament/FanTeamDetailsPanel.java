@@ -165,9 +165,14 @@ public class FanTeamDetailsPanel extends JPanel {
         return banner;
     }
 
+    /** Read from the database, so a support is remembered after the program closes. */
     private boolean isSupported(Team team) {
-        Set<Integer> set = SUPPORTED.get(fan.getUserId());
-        return set != null && set.contains(team.getTeamID());
+        try {
+            return new dao.FanSupportDAO().isSupported(fan.getUserId(), team.getTeamID());
+        } catch (SQLException ex) {
+            Set<Integer> set = SUPPORTED.get(fan.getUserId());   // fall back to this session's memory
+            return set != null && set.contains(team.getTeamID());
+        }
     }
 
     /** Spends 5 tokens, turns the heart red and shows the "Team Supported!" popup. */
@@ -183,6 +188,7 @@ public class FanTeamDetailsPanel extends JPanel {
             }
             users.addTokens(fan.getUserId(), -SUPPORT_COST);
             fan.setTokens(users.getTokens(fan.getUserId()));
+            new dao.FanSupportDAO().add(fan.getUserId(), team.getTeamID());   // shows on the fan dashboard
             new dao.ActivityDAO().logUserQuietly(fan, dao.ActivityDAO.TOKENS,
                     "spent -" + SUPPORT_COST + " tokens supporting " + team.getTeamName());
         } catch (SQLException ex) {

@@ -25,9 +25,13 @@ import java.util.function.Consumer;
 public class TournamentFormPanel extends JPanel {
 
     // ---- colors taken from the design
-    private static final Color CARD_LEFT  = new Color(226, 224, 220);
-    private static final Color CARD_RIGHT = new Color(224, 222, 218);
-    private static final Color FIELD_BG   = new Color(200, 198, 194);
+    // same colours and fonts as the Add / Edit Team form, so both forms look alike
+    private static final Color CARD_LEFT  = new Color(0xE2, 0xE1, 0xDD);
+    private static final Color CARD_RIGHT = CARD_LEFT;
+    private static final Color FIELD_BG   = new Color(0xF7, 0xF5, 0xF0);
+    private static final Color FIELD_LINE = new Color(0xC9, 0xC4, 0xBC);
+    private static final Font LABEL_FONT = new Font("Arial", Font.BOLD, 13);
+    private static final Font INPUT_FONT = new Font("Arial", Font.PLAIN, 14);
     private static final Color HINT       = new Color(90, 90, 90);
 
     /** Earliest pickable date: tomorrow. Use LocalDate.now() to also allow today. */
@@ -57,37 +61,54 @@ public class TournamentFormPanel extends JPanel {
 
         setLayout(new BorderLayout(0, 14));
         setBackground(Theme.CREAM);
-        setBorder(new EmptyBorder(25, 40, 25, 25));
+        setBorder(new EmptyBorder(25, 25, 25, 25));
 
         JLabel heading = new JLabel(edit ? "EDIT TOURNAMENT" : "CREATE TOURNAMENT");
-        heading.setFont(new Font("Segoe UI", Font.BOLD, 26));
-        heading.setBorder(new EmptyBorder(0, 0, 20, 0));
-        add(heading, BorderLayout.NORTH);
+        heading.setFont(Theme.TITLE);
+        heading.setForeground(Color.BLACK);
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(heading, BorderLayout.WEST);
+        titleRow.add(new gui.team.TeamAdminBadge(), BorderLayout.EAST);
+        add(titleRow, BorderLayout.NORTH);
 
         // ---- two-column gray card
-        RoundedPanel card = new RoundedPanel(CARD_LEFT, 14);
-        card.setLayout(new GridLayout(1, 2));
-        card.add(buildLeft());
-        card.add(buildRight());
+        // two separate rounded cards with a heading each, exactly like the Team form
+        JPanel card = new JPanel(new GridLayout(1, 2, 18, 0));
+        card.setOpaque(false);
+        card.add(roundedCard(buildLeft()));
+        card.add(roundedCard(buildRight()));
 
-        JPanel center = new JPanel(new BorderLayout());
+        // the card is only as tall as its fields (ending a short space under Description),
+        // with the buttons right under it; the page scrolls on a short window
+        JPanel center = new JPanel(new BorderLayout(0, 16));
         center.setOpaque(false);
-        center.add(card, BorderLayout.CENTER);
+        center.add(card, BorderLayout.NORTH);
         errorLabel.setForeground(new Color(170, 30, 30));
         errorLabel.setFont(Theme.BOLD);
         errorLabel.setBorder(new EmptyBorder(8, 4, 0, 0));
-        add(center, BorderLayout.CENTER);
 
-        // ---- Cancel / Create Tournament
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 20, 0));
+        // ---- Cancel / Create Tournament (same pair as the Team form: grey Cancel, maroon action)
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         buttons.setOpaque(false);
-        JButton cancel = new Theme.Btn("Cancel", Theme.MAROON_LIGHT, Theme.INK);
+        JButton cancel = new Theme.Btn("Cancel", new Color(0xE2, 0xE1, 0xDD), Color.BLACK);
         JButton submit = new Theme.Btn(edit ? "Save Changes" : "Create Tournament", Theme.MAROON, Color.WHITE);
         cancel.addActionListener(e -> onCancel.run());
         submit.addActionListener(e -> submit());
         buttons.add(cancel);
         buttons.add(submit);
-        add(buttons, BorderLayout.SOUTH);
+        center.add(buttons, BorderLayout.CENTER);
+
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(center, BorderLayout.NORTH);
+        JScrollPane page = new JScrollPane(holder);
+        page.setBorder(null);
+        page.setOpaque(false);
+        page.getViewport().setOpaque(false);
+        page.getVerticalScrollBar().setUnitIncrement(16);
+        page.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        add(page, BorderLayout.CENTER);
 
         loadGames();
         fill();
@@ -98,34 +119,61 @@ public class TournamentFormPanel extends JPanel {
     private JPanel buildLeft() {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBackground(CARD_LEFT);
-        p.setBorder(new EmptyBorder(26, 30, 26, 30));
+        p.setOpaque(false);
+        addSectionHeading(p, "TOURNAMENT DETAILS");
 
         // Tournament Name
         p.add(left(label("Tournament Name", true)));
         p.add(Box.createVerticalStrut(6));
         styleField(nameField);
         p.add(capHeight(nameField));
-        p.add(Box.createVerticalStrut(24));
+        p.add(Box.createVerticalStrut(16));
 
         // Select Game
         p.add(left(label("Select Game", true)));
         p.add(Box.createVerticalStrut(6));
-        gameBox.setFont(Theme.BASE);
+        gameBox.setFont(INPUT_FONT);
         gameBox.setBackground(FIELD_BG);
         gameBox.setForeground(Color.BLACK);
+        gameBox.setBorder(BorderFactory.createLineBorder(FIELD_LINE, 1, true));
         gameBox.setPreferredSize(new Dimension(200, 40));
+        gameBox.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {   // flat, same as the Team form
+            @Override protected JButton createArrowButton() {
+                JButton b = new JButton() {
+                    @Override protected void paintComponent(Graphics g) {
+                        Graphics2D g2 = (Graphics2D) g.create();
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        g2.setColor(new Color(0x55, 0x55, 0x55));
+                        int cx = getWidth() / 2, cy = getHeight() / 2;
+                        g2.fillPolygon(new int[]{cx - 5, cx + 5, cx}, new int[]{cy - 2, cy - 2, cy + 4}, 3);
+                        g2.dispose();
+                    }
+                };
+                b.setBorder(BorderFactory.createEmptyBorder());
+                b.setContentAreaFilled(false);
+                b.setFocusPainted(false);
+                return b;
+            }
+            @Override public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
+                g.setColor(FIELD_BG);
+                g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+            }
+        });
         gameBox.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list, Object value,
                                                                     int index, boolean isSelected, boolean hasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, hasFocus);
                 setForeground(isSelected ? Color.WHITE : Color.BLACK);
                 setBackground(isSelected ? Theme.MAROON : Color.WHITE);
+                setBorder(new EmptyBorder(0, 8, 0, 8));
+                if (index == -1) { setBackground(FIELD_BG); setForeground(Color.BLACK); }
                 return this;
             }
         });
+        gameBox.setMaximumRowCount(8);
+        gameBox.setLightWeightPopupEnabled(false);   // own window: the form's painted cards can't cover the list
         p.add(capHeight(gameBox));
-        p.add(Box.createVerticalStrut(24));
+        p.add(Box.createVerticalStrut(16));
 
         // Maximum Teams
         p.add(left(label("Maximum Teams", true)));
@@ -138,7 +186,7 @@ public class TournamentFormPanel extends JPanel {
             teams.add(teamButtons[i]);
         }
         p.add(capHeight(teams));
-        p.add(Box.createVerticalStrut(24));
+        p.add(Box.createVerticalStrut(16));
 
         // Match Format
         p.add(left(label("Match Format", true)));
@@ -162,27 +210,25 @@ public class TournamentFormPanel extends JPanel {
     private JPanel buildRight() {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-        p.setBackground(CARD_RIGHT);
-        p.setBorder(BorderFactory.createCompoundBorder(
-                new MatteBorder(0, 1, 0, 0, new Color(205, 203, 199)),
-                new EmptyBorder(26, 40, 26, 30)));
+        p.setOpaque(false);
+        addSectionHeading(p, "SCHEDULE");
 
         // Time
         p.add(left(label("Time", true)));
         p.add(Box.createVerticalStrut(6));
         p.add(capHeight(buildTimeRow()));
-        p.add(Box.createVerticalStrut(24));
+        p.add(Box.createVerticalStrut(16));
 
         // Tournament Date
         p.add(left(label("Tournament Dates (start - end)", true)));
         p.add(Box.createVerticalStrut(6));
         p.add(capHeight(dateField));
-        p.add(Box.createVerticalStrut(24));
+        p.add(Box.createVerticalStrut(16));
 
         // Description
         p.add(left(optionalLabel("Description")));
         p.add(Box.createVerticalStrut(6));
-        descArea.setFont(Theme.BASE);
+        descArea.setFont(INPUT_FONT);
         descArea.setBackground(FIELD_BG);
         descArea.setForeground(Color.BLACK);
         descArea.setCaretColor(Color.BLACK);
@@ -190,12 +236,39 @@ public class TournamentFormPanel extends JPanel {
         descArea.setWrapStyleWord(true);
         descArea.setBorder(new EmptyBorder(8, 10, 8, 10));
         JScrollPane sp = new JScrollPane(descArea);
-        sp.setBorder(BorderFactory.createEmptyBorder());
-        sp.setPreferredSize(new Dimension(200, 140));
+        sp.setBorder(BorderFactory.createLineBorder(FIELD_LINE, 1, true));
+        sp.setPreferredSize(new Dimension(200, 120));
         p.add(capHeight(sp));
+        p.add(Box.createVerticalStrut(8));
 
         p.add(Box.createVerticalGlue());
         return p;
+    }
+
+    /** Bold maroon section title with a thin line under it (same as the Team form). */
+    private static void addSectionHeading(JPanel parent, String text) {
+        JLabel t = new JLabel(text);
+        t.setFont(new Font("Arial", Font.BOLD, 16));
+        t.setForeground(Theme.MAROON);
+        t.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JPanel line = new JPanel();
+        line.setBackground(FIELD_LINE);
+        line.setAlignmentX(Component.LEFT_ALIGNMENT);
+        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        line.setPreferredSize(new Dimension(10, 1));
+        parent.add(t);
+        parent.add(Box.createVerticalStrut(8));
+        parent.add(line);
+        parent.add(Box.createVerticalStrut(16));
+    }
+
+    /** Rounded grey card with padding around one column (same as the Team form). */
+    private static JComponent roundedCard(JPanel column) {
+        Theme.Card c = new Theme.Card(CARD_LEFT, 14);
+        c.setLayout(new BorderLayout());
+        c.setBorder(new EmptyBorder(22, 28, 22, 28));
+        c.add(column, BorderLayout.CENTER);
+        return c;
     }
 
     /** BoxLayout needs every child aligned the same way, or labels and fields drift sideways. */
@@ -236,7 +309,8 @@ public class TournamentFormPanel extends JPanel {
 
     private static void styleTimeSpinner(JSpinner s) {
         s.setEditor(new JSpinner.NumberEditor(s, "00"));
-        s.setFont(Theme.BASE);
+        s.setFont(INPUT_FONT);
+        s.setBorder(BorderFactory.createLineBorder(FIELD_LINE, 1, true));
         s.setPreferredSize(new Dimension(64, 40));
         JFormattedTextField tf = ((JSpinner.DefaultEditor) s.getEditor()).getTextField();
         tf.setHorizontalAlignment(JTextField.CENTER);
@@ -435,14 +509,14 @@ public class TournamentFormPanel extends JPanel {
         String html = "<html>" + text + (required
                 ? " <font color='#C80000'>*</font>" : "") + "</html>";
         JLabel l = new JLabel(html);
-        l.setFont(Theme.BOLD);
+        l.setFont(LABEL_FONT);
         l.setForeground(Color.BLACK);
         return l;
     }
 
     private static JLabel optionalLabel(String text) {
         JLabel l = new JLabel("<html>" + text + " <font color='#5A5A5A'>(optional)</font></html>");
-        l.setFont(Theme.BOLD);
+        l.setFont(LABEL_FONT);
         l.setForeground(Color.BLACK);
         return l;
     }
@@ -450,7 +524,7 @@ public class TournamentFormPanel extends JPanel {
     private static JRadioButton radio(String text, ButtonGroup group) {
         JRadioButton r = new JRadioButton(text);
         r.setOpaque(false);
-        r.setFont(Theme.BASE);
+        r.setFont(INPUT_FONT);
         r.setForeground(Color.BLACK);
         r.setFocusPainted(false);
         group.add(r);
@@ -458,11 +532,12 @@ public class TournamentFormPanel extends JPanel {
     }
 
     private static void styleField(JTextField f) {
-        f.setFont(Theme.BASE);
+        f.setFont(INPUT_FONT);
         f.setBackground(FIELD_BG);
         f.setForeground(Color.BLACK);
         f.setCaretColor(Color.BLACK);
-        f.setBorder(new EmptyBorder(0, 12, 0, 12));
+        f.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(FIELD_LINE, 1, true), new EmptyBorder(0, 12, 0, 12)));
         f.setPreferredSize(new Dimension(200, 40));
     }
 
@@ -488,9 +563,13 @@ public class TournamentFormPanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             Color fill = isSelected() ? Theme.MAROON
-                    : getModel().isRollover() ? new Color(185, 183, 179) : FIELD_BG;
+                    : getModel().isRollover() ? new Color(0xE8, 0xE4, 0xDC) : FIELD_BG;
             g2.setColor(fill);
-            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
+            g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            if (!isSelected()) {
+                g2.setColor(FIELD_LINE);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+            }
             g2.setColor(isSelected() ? Color.WHITE : Color.BLACK);
             g2.setFont(getFont());
             FontMetrics fm = g2.getFontMetrics();
@@ -564,11 +643,12 @@ public class TournamentFormPanel extends JPanel {
         DatePickerField() {
             setLayout(new BorderLayout());
             setBackground(FIELD_BG);
+            setBorder(BorderFactory.createLineBorder(FIELD_LINE, 1, true));
             setPreferredSize(new Dimension(200, 40));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
             display.setEditable(false);
-            display.setFont(Theme.BASE);
+            display.setFont(INPUT_FONT);
             display.setForeground(Color.BLACK);
             display.setBackground(FIELD_BG);
             display.setBorder(new EmptyBorder(0, 12, 0, 12));

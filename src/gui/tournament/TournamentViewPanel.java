@@ -84,7 +84,6 @@ public class TournamentViewPanel extends JPanel {
         startNowButton.addActionListener(e -> startNow());
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
         right.setOpaque(false);
-        right.add(startNowButton);
         right.add(new TournamentPanel.AdminBadge());
         titleRow.add(right, BorderLayout.EAST);
 
@@ -184,16 +183,14 @@ public class TournamentViewPanel extends JPanel {
 
     /** Asks for confirmation, starts the tournament and opens its matches. */
     private void startNow() {
-        int ok = JOptionPane.showConfirmDialog(this,
+        gui.ConfirmCard.show(this, "Start Tournament?",
                 "Start \"" + tournament.getTournamentName() + "\" now?\n"
                         + "Teams and details can no longer be changed afterwards.",
-                "Start Now", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        if (ok != JOptionPane.YES_OPTION) return;
-        run(() -> {
-            String error = service.startNow(tournament);
-            if (error == null) currentTab = MATCHES;
-            return error;
-        });
+                "Start Now", () -> run(() -> {
+                    String error = service.startNow(tournament);
+                    if (error == null) currentTab = MATCHES;
+                    return error;
+                }));
     }
 
     // ------------------------------------------------------------- Teams tab
@@ -233,11 +230,43 @@ public class TournamentViewPanel extends JPanel {
             if (tournament.getStatus() == Tournament.Status.COMPLETED && standings != null && standings.size() > 0) {
                 highlightChampion(table);
             }
-            p.add(TournamentPanel.tableScroll(table), BorderLayout.CENTER);
+            JComponent tableBox = TournamentPanel.tableScroll(table);
+            if (tournament.getStatus() == Tournament.Status.UPCOMING) {
+                p.add(withButtonInCorner(tableBox, startNowButton), BorderLayout.CENTER);   // Start Now inside the table
+            } else {
+                p.add(tableBox, BorderLayout.CENTER);
+            }
         }
 
-        if (tournament.canModify()) p.add(buildAddTeamRow(registered, table), BorderLayout.SOUTH);
+        // bottom bar of the table: Add / Remove on the left, Start Now on the lower right
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.setOpaque(false);
+        if (tournament.canModify()) bottom.add(buildAddTeamRow(registered, table), BorderLayout.WEST);
+        if (tournament.getStatus() == Tournament.Status.UPCOMING && registered.size() == 0) {   // no table yet
+            JPanel startWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+            startWrap.setOpaque(false);
+            startWrap.add(startNowButton);
+            bottom.add(startWrap, BorderLayout.EAST);
+        }
+        if (bottom.getComponentCount() > 0) p.add(bottom, BorderLayout.SOUTH);
         return p;
+    }
+
+    /** Lays the table out normally and floats the button over its lower-right corner. */
+    private static JComponent withButtonInCorner(JComponent table, JButton button) {
+        JPanel layer = new JPanel(null) {
+            @Override public void doLayout() {
+                table.setBounds(0, 0, getWidth(), getHeight());
+                Dimension b = button.getPreferredSize();
+                button.setBounds(getWidth() - b.width - 18, getHeight() - b.height - 16, b.width, b.height);
+            }
+            @Override public Dimension getPreferredSize() { return table.getPreferredSize(); }
+            @Override public boolean isOptimizedDrawingEnabled() { return false; }   // the button overlaps the table
+        };
+        layer.setOpaque(false);
+        layer.add(button);   // added first, so it is drawn on top
+        layer.add(table);
+        return layer;
     }
 
     /** Add / remove teams, only offered before the tournament begins. */
@@ -250,21 +279,22 @@ public class TournamentViewPanel extends JPanel {
             try {
                 SinglyLinkedList available = service.getAvailableTeams(tournament);
                 if (available.size() == 0) {
-                    JOptionPane.showMessageDialog(this,
-                            "No available teams. Create a team for " + tournament.getGameName()
-                                    + " in Team Management first.");
+                    gui.CenterNotice.show(this, "No available teams. Create a team for " + tournament.getGameName()
+                            + " in Team Management first.");
                     return;
                 }
                 JComboBox<Team> combo = new JComboBox<>();
                 for (int i = 0; i < available.size(); i++) combo.addItem((Team) available.get(i));
 
-                int ok = JOptionPane.showConfirmDialog(this, combo,
-                        "Add Team to " + tournament.getTournamentName(),
-                        JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-                if (ok == JOptionPane.OK_OPTION && combo.getSelectedItem() != null) {
-                    Team team = (Team) combo.getSelectedItem();
-                    run(() -> service.addTeam(tournament, team));
-                }
+                combo.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+                gui.ConfirmCard.show(this, "Add Team",
+                        "Choose a team to register in \"" + tournament.getTournamentName() + "\".",
+                        "Add Team", combo, () -> {
+                            if (combo.getSelectedItem() != null) {
+                                Team team = (Team) combo.getSelectedItem();
+                                run(() -> service.addTeam(tournament, team));
+                            }
+                        });
             } catch (SQLException ex) {
                 JOptionPane.showMessageDialog(this, "Database error: " + ex.getMessage(),
                         "Error", JOptionPane.ERROR_MESSAGE);
@@ -277,14 +307,13 @@ public class TournamentViewPanel extends JPanel {
             remove.addActionListener(e -> {
                 int r = table.getSelectedRow();
                 if (r < 0) {
-                    JOptionPane.showMessageDialog(this, "Select a team first.");
+                    gui.CenterNotice.show(this, "Select a team first.");
                     return;
                 }
                 Team team = (Team) registered.get(r);   // rows are in the same order as the registered list
-                int ok = JOptionPane.showConfirmDialog(this,
+                gui.ConfirmCard.show(this, "Remove Team?",
                         "Remove \"" + team.getTeamName() + "\" from this tournament?",
-                        "Confirm Remove", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-                if (ok == JOptionPane.YES_OPTION) run(() -> service.removeTeam(tournament, team));
+                        "Remove", () -> run(() -> service.removeTeam(tournament, team)));
             });
             row.add(remove);
         }

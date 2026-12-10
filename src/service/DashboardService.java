@@ -17,4 +17,10 @@ public class DashboardService {
 
     public SinglyLinkedList tournamentSummaries(int limit) throws SQLException { return dashboardDAO.tournamentSummaries(limit); }
     public SinglyLinkedList recentActivity(int limit) throws SQLException { return activityDAO.recent(limit); }
+
+    public int activeTournamentCount() throws SQLException { return dashboardDAO.countActiveTournaments(); }
+    public java.util.List<Object[]> createdTournaments(int limit) throws SQLException { return dashboardDAO.createdTournaments(limit); }
+    public java.util.List<Object[]> activityRows(int limit) throws SQLException { return dashboardDAO.recentActivity(limit); }
+    public java.math.BigDecimal totalSales() throws SQLException { return dashboardDAO.totalSales(); }
+    public int orderCount() throws SQLException { return dashboardDAO.countOrders(); }
 }

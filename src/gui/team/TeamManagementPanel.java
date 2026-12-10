@@ -119,7 +119,7 @@ public class TeamManagementPanel extends JPanel {
         DefaultTableCellRenderer centerRenderer = new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
-                    boolean selected, boolean focus, int row, int column) {
+                                                           boolean selected, boolean focus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, selected, false, row, column);
                 setOpaque(selected);
                 setBackground(new Color(0xCE, 0xCD, 0xC8));
@@ -139,13 +139,14 @@ public class TeamManagementPanel extends JPanel {
         header.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
-                    boolean selected, boolean focus, int row, int column) {
+                                                           boolean selected, boolean focus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, false, false, row, column);
-                setOpaque(false);
+                setOpaque(true);                                  // maroon header bar, cream text
+                setBackground(Theme.MAROON);
                 setFont(new Font("Segoe UI", Font.BOLD, 13));
-                setForeground(Color.BLACK);
+                setForeground(Theme.INK);
                 setHorizontalAlignment(SwingConstants.CENTER);
-                setBorder(BorderFactory.createMatteBorder(0, 0, 1, 1, GRID));
+                setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.MAROON_LIGHT));
                 return this;
             }
         });
@@ -204,31 +205,30 @@ public class TeamManagementPanel extends JPanel {
     }
 
     private void confirmEdit(TeamManagementDAO.TeamData team) {
-        if (JOptionPane.showConfirmDialog(this,
-                "Edit team \"" + team.name + "\"?", "Confirm Edit",
-                JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-        try {
-            openForm(dao.getById(team.id));
-        } catch (SQLException ex) {
-            showError(ex.getMessage());
-        }
+        gui.ConfirmCard.show(this, "Edit Team?", "Do you want to edit \"" + team.name + "\"?", "Edit", () -> {
+            try {
+                openForm(dao.getById(team.id));
+            } catch (SQLException ex) {
+                showError(ex.getMessage());
+            }
+        });
     }
 
     private void confirmDelete(TeamManagementDAO.TeamData team) {
-        int answer = JOptionPane.showConfirmDialog(this,
+        gui.ConfirmCard.show(this, "Delete Team?",
                 "Delete \"" + team.name + "\"?\nTeams used in tournaments, matches, or merchandise cannot be deleted.",
-                "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (answer != JOptionPane.YES_OPTION) return;
-        try {
-            dao.delete(team.id);
-            loadTeams();
-        } catch (SQLException ex) {
-            showError("Could not delete this team. It may already be linked to a tournament, match, or merchandise item.\n\n"
-                    + ex.getMessage());
-        }
+                "Delete", () -> {
+                    try {
+                        dao.delete(team.id);
+                        loadTeams();
+                    } catch (SQLException ex) {
+                        showError("Could not delete this team. It may already be linked to a tournament, match, or merchandise item.\n\n"
+                                + ex.getMessage());
+                    }
+                });
     }
 
     private void showError(String message) {
-        JOptionPane.showMessageDialog(this, message, "Team Management", JOptionPane.ERROR_MESSAGE);
+        gui.CenterNotice.show(this, message);   // same centred warning box as the other forms
     }
 }

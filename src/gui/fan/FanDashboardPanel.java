@@ -6,12 +6,22 @@ import model.Fan;
 import model.Tournament;
 import java.util.function.Consumer;
 
+import java.sql.SQLException;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
 /** Fan "Dashboard" section: welcome header, token balance, merch ordered and teams supported. */
 public class FanDashboardPanel extends JPanel {
+
+    private final JLabel merchValue = valueLabelStatic("--");
+    private final JLabel merchNote = new JLabel("No merch ordered yet.");
+    private final JLabel supportValue = valueLabelStatic("--");
+    private final JLabel supportNote = new JLabel("No teams supported yet.");
+
+    private static JLabel valueLabelStatic(String text) {
+        return new JLabel(text, SwingConstants.CENTER);
+    }
 
     private final Fan fan;
     private final JLabel tokensValue = new JLabel("0", SwingConstants.CENTER);
@@ -45,8 +55,8 @@ public class FanDashboardPanel extends JPanel {
         cards.setOpaque(false);
         cards.setPreferredSize(new Dimension(10, 130));
         cards.add(statCard("Available Tokens", tokensValue, "Use tokens to support your team"));
-        cards.add(statCard("Merch Ordered", valueLabel("--"), "No merch ordered yet."));
-        cards.add(statCard("My Support", valueLabel("--"), "No teams supported yet."));
+        cards.add(statCard("Merch Ordered", merchValue, merchNote));
+        cards.add(statCard("My Support", supportValue, supportNote));
 
         JPanel north = new JPanel(new BorderLayout(0, 22));
         north.setOpaque(false);
@@ -58,10 +68,38 @@ public class FanDashboardPanel extends JPanel {
         refresh();
     }
 
-    /** Reloads the numbers from the Fan object (called whenever the section is opened). */
+    /** Reloads every number from the database (called whenever the dashboard is opened). */
     public void refresh() {
+        try {
+            fan.setTokens(new dao.UserDAO().getTokens(fan.getUserId()));
+        } catch (SQLException ignored) {
+            // keep the balance already in memory
+        }
         tokensValue.setText(String.valueOf(fan.getTokens()));
+
+        try {
+            dao.FanSupportDAO dao = new dao.FanSupportDAO();
+            // Merch Ordered: number of items bought, and in how many orders
+            int[] o = dao.orderTotals(fan.getUserId());
+            merchValue.setText(o[1] == 0 ? "--" : String.valueOf(o[1]));
+            setNote(merchNote, o[1] == 0 ? "No merch ordered yet."
+                    : (o[1] == 1 ? "item" : "items") + " in " + o[0] + (o[0] == 1 ? " order" : " orders"));
+
+            // My Support: number of teams supported, with their names
+            java.util.List<String> teams = dao.teamNames(fan.getUserId());
+            supportValue.setText(teams.isEmpty() ? "--" : String.valueOf(teams.size()));
+            setNote(supportNote, teams.isEmpty() ? "No teams supported yet."
+                    : teams.size() == 1 ? "Team supported" : "Teams supported");
+        } catch (SQLException ex) {
+            merchValue.setText("--");
+            supportValue.setText("--");
+        }
         featured.reload();
+    }
+
+    private static void setNote(JLabel note, String text) {
+        note.setText(text);
+        note.setToolTipText(text);   // long team lists can be read in full on hover
     }
 
     public void setOnViewTournament(Consumer<Tournament> onView) {
@@ -76,6 +114,10 @@ public class FanDashboardPanel extends JPanel {
     }
 
     private JPanel statCard(String caption, JLabel value, String note) {
+        return statCard(caption, value, new JLabel(note, SwingConstants.CENTER));
+    }
+
+    private JPanel statCard(String caption, JLabel value, JLabel n) {
         Theme.Card card = new Theme.Card(Theme.CARD_GRAY, 14);
         card.setLayout(new BorderLayout());
         card.setBorder(new EmptyBorder(14, 12, 12, 12));
@@ -85,7 +127,7 @@ public class FanDashboardPanel extends JPanel {
         c.setForeground(Theme.TEXT_DARK);
         value.setFont(Theme.VALUE);
         value.setForeground(Theme.TEXT_DARK);
-        JLabel n = new JLabel(note, SwingConstants.CENTER);
+        n.setHorizontalAlignment(SwingConstants.CENTER);
         n.setFont(Theme.CAPTION);
         n.setForeground(Theme.TEXT_MUTED);
 

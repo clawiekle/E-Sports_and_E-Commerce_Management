@@ -275,9 +275,11 @@ public class MerchandiseTeamPanel extends JPanel {
     }
 
     private void delete(Merchandise m) {
-        int choice = JOptionPane.showConfirmDialog(this, "Delete \"" + m.getName() + "\"? This cannot be undone.",
-                "Delete product", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (choice != JOptionPane.YES_OPTION) return;
+        gui.ConfirmCard.show(this, "Delete Product?", "Delete \"" + m.getName() + "\"? This cannot be undone.",
+                "Delete", () -> doDelete(m));
+    }
+
+    private void doDelete(Merchandise m) {
         try {
             String error = service.delete(m);
             if (error != null) {

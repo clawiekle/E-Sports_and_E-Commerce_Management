@@ -155,10 +155,20 @@ public class MatchManagementPanel extends JPanel {
                 if (row >= 0) showDetails(tableModel.getAt(row));
             }
         });
+        // same look as the Team / Tournament tables: rounded grey card, maroon header
         JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE_GRAY));
-        scroll.getViewport().setBackground(Theme.CREAM);
-        card.add(scroll, BorderLayout.CENTER);
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        JViewport headerPort = new JViewport();
+        headerPort.setOpaque(false);
+        headerPort.setView(table.getTableHeader());
+        scroll.setColumnHeader(headerPort);
+        Theme.Card tableCard = new Theme.Card(TABLE_GRAY, 18);
+        tableCard.setLayout(new BorderLayout());
+        tableCard.setBorder(new EmptyBorder(4, 4, 4, 4));
+        tableCard.add(scroll, BorderLayout.CENTER);
+        card.add(tableCard, BorderLayout.CENTER);
 
         countLabel.setFont(Theme.SMALL);
         countLabel.setForeground(Theme.TEXT_MUTED);
@@ -173,13 +183,18 @@ public class MatchManagementPanel extends JPanel {
         return card;
     }
 
+    private static final Color TABLE_GRAY = new Color(0xE2, 0xE1, 0xDD);   // same as Team / Tournament tables
+    private static final Color TABLE_GRID = new Color(0xD0, 0xCF, 0xCB);
+    private static final Color ROW_SELECTED = new Color(0xCE, 0xCD, 0xC8);
+
     private void styleScheduleTable() {
-        table.setRowHeight(42);
-        table.setFont(Theme.SMALL);
-        table.setBackground(Theme.CREAM);
-        table.setGridColor(Theme.LINE_GRAY);
-        table.setShowVerticalLines(false);
-        table.setShowHorizontalLines(true);
+        table.setRowHeight(46);
+        table.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        table.setOpaque(false);
+        table.setGridColor(TABLE_GRID);
+        table.setShowVerticalLines(true);
+        table.setShowHorizontalLines(false);
+        table.setIntercellSpacing(new Dimension(1, 0));
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         table.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -187,9 +202,11 @@ public class MatchManagementPanel extends JPanel {
         DefaultTableCellRenderer text = new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
                 super.getTableCellRendererComponent(t, v, sel, false, r, c);
-                setBackground(sel ? Theme.CARD_GRAY : Theme.CREAM);
-                setForeground(Theme.TEXT_DARK);
-                setBorder(new EmptyBorder(0, 8, 0, 4));
+                setOpaque(sel);
+                setBackground(ROW_SELECTED);
+                setForeground(Color.BLACK);
+                setHorizontalAlignment(CENTER);
+                setBorder(new EmptyBorder(0, 7, 0, 7));
                 return this;
             }
         };
@@ -198,24 +215,27 @@ public class MatchManagementPanel extends JPanel {
         DefaultTableCellRenderer head = new DefaultTableCellRenderer() {
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
                 super.getTableCellRendererComponent(t, v, false, false, r, c);
-                setFont(new Font("Segoe UI", Font.BOLD, 12));
-                setBackground(Theme.CARD_GRAY);
-                setForeground(Theme.TEXT_DARK);
-                setBorder(new EmptyBorder(0, 8, 0, 4));
+                setOpaque(true);                                  // maroon header bar, cream text
+                setBackground(Theme.MAROON);
+                setFont(new Font("Segoe UI", Font.BOLD, 13));
+                setForeground(Theme.INK);
+                setHorizontalAlignment(CENTER);
+                setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.MAROON_LIGHT));
                 return this;
             }
         };
         table.getTableHeader().setDefaultRenderer(head);
+        table.getTableHeader().setOpaque(false);
         table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 30));
+        table.getTableHeader().setPreferredSize(new Dimension(0, 46));
 
         int[] widths = {80, 170, 210, 110, 100, 80};
         for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
 
-        table.getColumnModel().getColumn(STATUS_COL).setCellRenderer(gui.StatusPill.renderer(Theme.CARD_GRAY));
+        table.getColumnModel().getColumn(STATUS_COL).setCellRenderer(gui.StatusPill.renderer(ROW_SELECTED));
         table.getColumnModel().getColumn(ACTION_COL).setCellRenderer((t, v, sel, focus, r, c) -> {
             boolean live = MatchEntry.ONGOING.equals(tableModel.getAt(r).getStatus());
-            return new Pill("View", live ? Theme.MAROON : Theme.CARD_GRAY, live ? Color.WHITE : Theme.TEXT_MUTED, sel);
+            return new Pill("View", live ? Theme.MAROON : new Color(0xF7, 0xF5, 0xF0), live ? Color.WHITE : Theme.TEXT_MUTED, sel);
         });
     }
 
@@ -401,8 +421,13 @@ public class MatchManagementPanel extends JPanel {
             model.addRow(new Object[]{"Game " + (games.size() + 1), "Not played", "-"});
         }
 
+        // the deciding game is the last row once the match is finished
+        final int decidingRow = played ? model.getRowCount() - 1 : -1;
+        final Color goldRow = new Color(0xF4, 0xEC, 0xC2);
+        final Color goldEdge = new Color(0xC9, 0xA8, 0x3A);
+
         JTable results = new JTable(model);
-        results.setRowHeight(28);
+        results.setRowHeight(32);
         results.setFont(Theme.SMALL);
         results.setBackground(Theme.CREAM);
         results.setGridColor(Theme.LINE_GRAY);
@@ -411,8 +436,38 @@ public class MatchManagementPanel extends JPanel {
         results.setFocusable(false);
         results.setFillsViewportHeight(true);
         results.getTableHeader().setReorderingAllowed(false);
-        results.getTableHeader().setBackground(Theme.CARD_GRAY);
-        results.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
+        // header and cells use the same centred alignment, so each value sits under its heading
+        results.getTableHeader().setDefaultRenderer(new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+                super.getTableCellRendererComponent(t, v, false, false, r, c);
+                setOpaque(true);
+                setBackground(Theme.CARD_GRAY);
+                setForeground(Theme.TEXT_DARK);
+                setFont(new Font("Segoe UI", Font.BOLD, 12));
+                setHorizontalAlignment(CENTER);
+                setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE_GRAY));
+                return this;
+            }
+        });
+        results.getTableHeader().setPreferredSize(new Dimension(0, 30));
+        results.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer() {
+            @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+                super.getTableCellRendererComponent(t, v, false, false, r, c);
+                boolean deciding = r == decidingRow;
+                setOpaque(true);
+                setBackground(deciding ? goldRow : Theme.CREAM);
+                setForeground(Theme.TEXT_DARK);
+                setFont(new Font("Segoe UI", deciding ? Font.BOLD : Font.PLAIN, 12));
+                setHorizontalAlignment(CENTER);
+                String text = v == null ? "" : v.toString();
+                if (deciding && c == 0) text = text + "  \u2605";          // star on the deciding game
+                setText(text);
+                setToolTipText(deciding ? "Deciding game: this win decided the match" : null);
+                setBorder(deciding && c == 0 ? BorderFactory.createMatteBorder(0, 4, 0, 0, goldEdge)
+                        : new EmptyBorder(0, 4, 0, 4));
+                return this;
+            }
+        });
         JScrollPane scroll = new JScrollPane(results);
         scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE_GRAY));
         scroll.getViewport().setBackground(Theme.CREAM);
@@ -752,7 +807,7 @@ public class MatchManagementPanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if (selected) {
-                g2.setColor(Theme.CARD_GRAY);
+                g2.setColor(ROW_SELECTED);
                 g2.fillRect(0, 0, getWidth(), getHeight());
             }
             int w = Math.min(84, getWidth() - 8);

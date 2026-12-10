@@ -62,7 +62,14 @@ public class MerchandiseFormPanel extends JPanel {
         Theme.Card card = new Theme.Card(CARD_BG, 14);
         buildCard(card);
 
-        JScrollPane scroll = new JScrollPane(card, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+        // the card is as tall as its fields, with the buttons right under it (same as the other forms)
+        JPanel stack = new JPanel(new BorderLayout(0, 16));
+        stack.setOpaque(false);
+        stack.add(card, BorderLayout.NORTH);
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(stack, BorderLayout.NORTH);
+        JScrollPane scroll = new JScrollPane(holder, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null);
         scroll.setOpaque(false);
@@ -77,15 +84,15 @@ public class MerchandiseFormPanel extends JPanel {
         center.add(scroll, BorderLayout.CENTER);
         add(center, BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 20, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         buttons.setOpaque(false);
-        JButton cancel = new Theme.Btn("Cancel", Theme.MAROON_LIGHT, Theme.INK);
+        JButton cancel = new Theme.Btn("Cancel", new Color(0xE2, 0xE1, 0xDD), Color.BLACK);
         JButton submit = new Theme.Btn(edit ? "Save Changes" : "Add Product", Theme.MAROON, Color.WHITE);
         cancel.addActionListener(e -> onCancel.run());
         submit.addActionListener(e -> submit());
         buttons.add(cancel);
         buttons.add(submit);
-        add(buttons, BorderLayout.SOUTH);
+        stack.add(buttons, BorderLayout.CENTER);
 
         loadDropdowns();
         fill();
@@ -117,9 +124,9 @@ public class MerchandiseFormPanel extends JPanel {
             c.gridx = 0;
             c.gridy = i;
             c.weighty = 0;
-            // Stock shares its row with the taller Description box: keep it at the normal field height,
-            // like Price, instead of stretching it to fill the row
-            c.fill = i == 4 ? GridBagConstraints.HORIZONTAL : GridBagConstraints.BOTH;
+            // every left field keeps the normal 40 px height: Price used to stretch to the height of the
+            // product image next to it, and Stock to the height of Description
+            c.fill = GridBagConstraints.HORIZONTAL;
             card.add(row(labels[i], fields[i], 40), c);
         }
         c.fill = GridBagConstraints.BOTH;
@@ -137,7 +144,7 @@ public class MerchandiseFormPanel extends JPanel {
         c.gridx = 1;
         c.gridy = 0;
         c.gridheight = 4;
-        c.weighty = 1;
+        c.weighty = 0;                       // the image no longer stretches the Price row
         c.insets = new Insets(0, 0, 16, 0);
         card.add(imageCol, c);
 
@@ -155,6 +162,7 @@ public class MerchandiseFormPanel extends JPanel {
         c.gridheight = 1;
         c.weighty = 0;
         card.add(row("Description", sp, 96), c);   // only the description box is taller
+
     }
 
     /** Label above a field of the given height. */
